@@ -153,6 +153,12 @@ def approve(session: Session, user: AppUser) -> AppUser:
 UNVERIFIED_PREFIX = "unverified:"
 
 
+def _plain_username(name: str) -> bool:
+    """Whether a provider username can name an account as it is: it must not look like an
+    email (that would let someone pose as a colleague's address) or like a prefixed name."""
+    return bool(name) and "@" not in name and not name.startswith(UNVERIFIED_PREFIX)
+
+
 def sign_in_oidc(session: Session, claims: dict, _retry: bool = True) -> AppUser:
     """The account for a verified OIDC ID token, created on the first sign-in.
 
@@ -160,38 +166,45 @@ def sign_in_oidc(session: Session, claims: dict, _retry: bool = True) -> AppUser
     the provider. Accounts are found by the provider's user id (sub), so a changed email does
     not create a second account.
 
-    The email names the account only when the provider marks it as verified; otherwise the name
-    is ``unverified:<provider username>``, so nobody can take a colleague's email (and lock them
-    out, or pose as them in the mapping history). Once the email is verified and free, the
-    account is renamed to it. The person whose verified email is OIDC_INITIAL_ADMIN becomes an
-    admin on the first sign-in, or on a later one while there is no active admin (e.g. after
-    the email was verified).
+    The account is named by the email when the provider marks it as verified; otherwise by the
+    provider's username (unique in a Keycloak realm). A username that looks like an email gets
+    the prefix ``unverified:``, so nobody can take a colleague's email (and lock them out, or
+    pose as them in the mapping history). A prefixed account is renamed once its email is
+    verified, or once its username can stand alone. OIDC_INITIAL_ADMIN is either a verified
+    email or, without an @, a provider username; that person becomes an admin on the first
+    sign-in, or on a later one while there is no active admin.
 
     Raises AccountDisabled or AccountConflict when no session may be issued."""
     settings = get_settings()
     subject = str(claims["sub"])
     email = str(claims.get("email") or "").strip().lower()
+    provider_username = str(claims.get("preferred_username") or "").strip().lower()
     # A JSON boolean in Keycloak; some providers send the string "true"
     verified = bool(email) and claims.get("email_verified") in (True, "true")
     initial = settings.oidc_initial_admin.strip().lower()
-    is_initial_admin = bool(initial) and email == initial and verified
-    if initial and email == initial and not verified:
-        logger.warning(
-            "OIDC_INITIAL_ADMIN signed in, but the provider does not mark the email as verified;"
-            " the account gets the role user until it is (mark the email verified in the"
-            " provider, then sign in again)"
-        )
+    if "@" in initial:
+        is_initial_admin = email == initial and verified
+        if email == initial and not verified:
+            logger.warning(
+                "OIDC_INITIAL_ADMIN signed in, but the provider does not mark the email as"
+                " verified; the account gets the role user until it is (mark the email verified"
+                " in the provider, or set OIDC_INITIAL_ADMIN to the provider username)"
+            )
+    else:
+        is_initial_admin = bool(initial) and provider_username == initial
+    if verified:
+        wanted = email
+    elif _plain_username(provider_username):
+        wanted = provider_username
+    else:
+        wanted = UNVERIFIED_PREFIX + (provider_username or subject)
     now = datetime.now(UTC)
     user = session.exec(select(AppUser).where(AppUser.oidc_subject == subject)).first()
     if user is None:
-        if verified:
-            username = email
-        else:
-            username = UNVERIFIED_PREFIX + str(claims.get("preferred_username") or subject)
-        if get_by_username(session, username):
-            raise AccountConflict(username)
+        if get_by_username(session, wanted):
+            raise AccountConflict(wanted)
         user = AppUser(
-            username=username,
+            username=wanted,
             hashed_password=NO_PASSWORD,
             oidc_subject=subject,
             role="admin" if is_initial_admin else "user",
@@ -200,16 +213,20 @@ def sign_in_oidc(session: Session, claims: dict, _retry: bool = True) -> AppUser
         logger.info(
             "Created %s account %s on first OIDC sign-in",
             "admin" if is_initial_admin else "user",
-            username,
+            wanted,
         )
     else:
-        if verified and user.username.startswith(UNVERIFIED_PREFIX):
-            if get_by_username(session, email) is None:
-                user.username = email
+        if (
+            user.username.startswith(UNVERIFIED_PREFIX)
+            and not wanted.startswith(UNVERIFIED_PREFIX)
+            and get_by_username(session, wanted) is None
+        ):
+            logger.info("Renamed OIDC account %s to %s", user.username, wanted)
+            user.username = wanted
         if is_initial_admin and user.role != "admin" and count_admins(session, oidc=True) == 0:
             user.role = "admin"
             revoke_sessions(user)
-            logger.info("Promoted OIDC_INITIAL_ADMIN %s: there was no active admin", email)
+            logger.info("Promoted OIDC_INITIAL_ADMIN %s: there was no active admin", initial)
     if user.pending:
         # Created while OIDC accounts still waited for approval
         user.pending = False

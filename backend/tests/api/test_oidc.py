@@ -216,8 +216,8 @@ def test_account_waiting_from_before_is_approved_on_sign_in(provider, browser):
 
 
 def test_unverified_email_cannot_take_a_colleagues_name(provider, browser, monkeypatch):
-    """Someone who sets the first admin's email without verifying it gets their own name; the
-    real admin is not locked out, and is promoted once their email is verified."""
+    """Someone who sets the first admin's email without verifying it is named by their own
+    username; the real admin is not locked out, and is promoted once their email is verified."""
     from app.services import users
 
     squatter = type(browser)(browser.app)
@@ -233,10 +233,10 @@ def test_unverified_email_cannot_take_a_colleagues_name(provider, browser, monke
     )
     assert resp.headers["location"] == "/"
     me = squatter.get("/api/auth/me").json()
-    assert me["username"] == "unverified:mallory" and me["role"] == "user"
+    assert me["username"] == "mallory" and me["role"] == "user"
 
     monkeypatch.setattr(get_settings(), "oidc_initial_admin", "chief@example.test")
-    # The real person, email not yet verified: role user, not named by the email either
+    # The real person, email not yet verified: role user, named by the provider username
     resp = sign_in(
         browser,
         provider,
@@ -244,20 +244,90 @@ def test_unverified_email_cannot_take_a_colleagues_name(provider, browser, monke
             "sub": "s-chief",
             "email": "chief@example.test",
             "email_verified": False,
+            "preferred_username": "Chief",
+        },
+    )
+    assert resp.headers["location"] == "/"
+    me = browser.get("/api/auth/me").json()
+    assert me["username"] == "chief" and me["role"] == "user"
+    # Verified later, with no active admin around: promoted, and the name stays
+    monkeypatch.setattr(users, "count_admins", lambda session, oidc=False: 0)
+    resp = sign_in(
+        browser,
+        provider,
+        {
+            "sub": "s-chief",
+            "email": "chief@example.test",
+            "email_verified": True,
             "preferred_username": "chief",
         },
     )
     assert resp.headers["location"] == "/"
     me = browser.get("/api/auth/me").json()
-    assert me["username"] == "unverified:chief" and me["role"] == "user"
-    # Verified later, with no active admin around: named by the email and promoted
-    monkeypatch.setattr(users, "count_admins", lambda session, oidc=False: 0)
+    assert me["username"] == "chief" and me["role"] == "admin"
+
+
+def test_username_that_looks_like_an_email_keeps_the_prefix(provider, browser):
+    """With Keycloak's email-as-username an unverified username is an unverified email: it is
+    prefixed, and the account is renamed to the email once that is verified."""
+    claims = {
+        "sub": "s-mail",
+        "email": "mail@example.test",
+        "email_verified": False,
+        "preferred_username": "mail@example.test",
+    }
+    assert sign_in(browser, provider, claims).headers["location"] == "/"
+    assert browser.get("/api/auth/me").json()["username"] == "unverified:mail@example.test"
+    sign_in(browser, provider, {**claims, "email_verified": True})
+    assert browser.get("/api/auth/me").json()["username"] == "mail@example.test"
+
+
+def test_initial_admin_by_provider_username(provider, browser, monkeypatch):
+    """OIDC_INITIAL_ADMIN without an @ is a provider username; no verified email is needed."""
+    monkeypatch.setattr(get_settings(), "oidc_initial_admin", "Boss")
     resp = sign_in(
-        browser, provider, {"sub": "s-chief", "email": "chief@example.test", "email_verified": True}
+        browser,
+        provider,
+        {"sub": "s-boss2", "email": "b@example.test", "preferred_username": "boss"},
     )
     assert resp.headers["location"] == "/"
     me = browser.get("/api/auth/me").json()
-    assert me["username"] == "chief@example.test" and me["role"] == "admin"
+    assert me["username"] == "boss" and me["role"] == "admin"
+
+    # Someone else, even with the same unverified email, is a user
+    other = type(browser)(browser.app)
+    sign_in(
+        other,
+        provider,
+        {
+            "sub": "s-ivo",
+            "email": "b@example.test",
+            "email_verified": False,
+            "preferred_username": "ivo",
+        },
+    )
+    me = other.get("/api/auth/me").json()
+    assert me["username"] == "ivo" and me["role"] == "user"
+
+
+def test_prefixed_account_from_before_is_renamed_to_the_username(provider, browser):
+    from app.services import users
+
+    with get_engine().begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO app_user (username, hashed_password, role, pending, oidc_subject)"
+                " VALUES ('unverified:petra', :h, 'user', false, 's-petra')"
+            ),
+            {"h": users.NO_PASSWORD},
+        )
+    sign_in(
+        browser,
+        provider,
+        {"sub": "s-petra", "email_verified": False, "preferred_username": "petra"},
+    )
+    assert browser.get("/api/auth/me").json()["username"] == "petra"
+    assert _user("petra")["oidc_subject"] == "s-petra"
 
 
 def test_non_ascii_state_is_refused_cleanly(provider, browser):
