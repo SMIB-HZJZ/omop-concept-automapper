@@ -85,6 +85,18 @@ def persist_outcome(
     with session_scope() as session:
         # The term before any suggestion or mapping row (see mapping.lock_terms)
         mapping.lock_terms(session, [state["source_id"]])
+        # The run chose its terms at the start; a pick that waits in Review since (the threshold
+        # was lowered meanwhile) belongs to the reviewers and is neither replaced nor removed
+        waiting = session.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM mapping_suggestion ms"
+                " JOIN source_concepts sc ON sc.source_id = ms.source_id"
+                f" WHERE ms.source_id = :s AND {mapping.in_review()})"
+            ),
+            {"s": state["source_id"]},
+        ).scalar_one()
+        if waiting:
+            return "skipped"
         if not accepted:
             if selected and state.get("confidence") is not None:
                 stored = session.execute(_BELOW_THRESHOLD_SQL, params).rowcount

@@ -3,6 +3,7 @@ stayed under the threshold waits in Review once the threshold is lowered to its 
 goes back when it is raised again."""
 
 from app.api.routes import mapping as mapping_routes
+from app.worker.tasks.automap import persist_outcome
 from tests.conftest import import_source_csv
 
 VID = 283
@@ -84,6 +85,34 @@ def test_review_follows_the_threshold(
     # A new run leaves it alone (it waits in Review); only the term without a match is tried again
     assert _automap(client, admin_headers)["result"]["processed"] == 1
     assert _waiting(client, user_headers)[0] == 3
+
+    # A run that selected the term before the threshold was lowered does not touch the pick a
+    # reviewer may have open: neither replaced by a new below-threshold pick nor by a queued one
+    for confidence, outcome in ((4, "rejected"), (9, "accepted")):
+        stored = persist_outcome(
+            {
+                "source_id": headache,
+                "selected": {"concept_id": 2},
+                "confidence": confidence,
+                "outcome": outcome,
+            },
+            mode="review",
+            pipeline="automap",
+            domains=[],
+            task_id=None,
+            user_id=None,
+        )
+        assert stored == "skipped"
+    again = next(
+        r
+        for r in client.get(f"{URL}/suggestions", headers=user_headers).json()["items"]
+        if r["source_id"] == headache
+    )
+    assert (again["id"], again["concept_id"], again["confidence"]) == (
+        item["id"],
+        item["concept_id"],
+        5,
+    )
 
     # Raised again: back under the threshold, nothing was moved
     _threshold(client, admin_headers, 6)

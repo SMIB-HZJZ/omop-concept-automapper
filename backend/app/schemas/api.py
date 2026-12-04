@@ -686,7 +686,9 @@ class AutomapRequest(BaseModel):
     domains: list[str] = []
     # Target OMOP vocabularies (optional; empty: any), under the same domain_mode
     vocabularies: list[str] = Field(default=[], max_length=100)
-    # None: the vocabulary's confidence threshold
+    # None (what the app sends): the vocabulary's confidence threshold. Another value decides this
+    # run only; Review still follows the vocabulary's, so with a higher one, picks between the two
+    # are reported below the threshold but wait in Review
     threshold: int | None = Field(default=None, ge=1, le=10)
     drug_specific: bool = False
     mode: Literal["review", "commit"] = "review"
