@@ -15,10 +15,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
 import { DEFAULT_THRESHOLD, useAutomapThreshold } from "@/hooks/useAutomapThreshold";
-import { DOMAIN_MODES, type DomainMode, useDomainMode } from "@/hooks/useDomainMode";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DOMAIN_MODES, type DomainMode } from "@/hooks/useDomainMode";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import { useSelectedVocabulary } from "@/hooks/useSelectedVocabulary";
 import { useStartTask } from "@/hooks/useStartTask";
+import { useSaveVocabularyFilters, vocabularyFilters } from "@/hooks/useVocabularyFilters";
 import { facetOptions } from "@/lib/conceptFacets";
 import { useLatestTask } from "@/hooks/useTasks";
 import { AutomapDoneLine, AutomapResult } from "./AutomapResult";
@@ -34,20 +36,25 @@ function isRecent(task: Task) {
 export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: number; isDrug: boolean }) {
   const meta = useMeta();
   const { run, busy } = useStartTask();
-  const [domains, setDomains] = usePersistentState<string[]>("automap-domains", []);
-  const [vocabularies, setVocabularies] = usePersistentState<string[]>("automap-vocabularies", []);
+  const selection = useSelectedVocabulary();
+  // The vocabulary's own filters (saved on it, for everyone): the Map panel starts from them
+  const filters = vocabularyFilters(selection.vocabulary);
+  const saveFilters = useSaveVocabularyFilters(vocabularyId);
+  const { domains, vocabularies, domainMode } = filters;
+  const setDomains = (next: string[]) => saveFilters({ domains: next });
+  const setVocabularies = (next: string[]) => saveFilters({ vocabularies: next });
+  const setDomainMode = (next: DomainMode) => saveFilters({ domainMode: next });
   const facets = useConceptFacets().data ?? [];
   // Vocabularies with standard concepts in the chosen domains (as the Search filters)
   const vocabularyOptions = facetOptions(facets, "vocabularies", { domains, vocabularies, conceptClasses: [] });
   const [threshold, setThreshold] = useAutomapThreshold();
-  const [domainMode, setDomainMode] = useDomainMode();
   // Drug mode comes from the vocabulary type (set on the vocabulary bar)
   const drugSpecific = isDrug;
   const [mode, setMode] = useState<"review" | "commit">("review");
   const [limit, setLimit] = useState("");
   const [open, setOpen] = useState(false);
   // A released vocabulary is locked until an admin starts the next release
-  const locked = useSelectedVocabulary().vocabulary?.locked ?? false;
+  const locked = selection.vocabulary?.locked ?? false;
   // The last finished run the user closed (its result line stays hidden)
   const [dismissed, setDismissed] = usePersistentState<string | null>("automap-dismissed", null);
 
@@ -109,6 +116,10 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
           className="max-h-(--radix-popover-content-available-height) w-96 space-y-4 overflow-y-auto"
         >
           <div className="font-medium">Auto-mapping configuration</div>
+          <p className="text-muted-foreground -mt-2 text-xs">
+            Domains, vocabularies and how they apply are saved for this vocabulary: everyone&apos;s Map panel starts
+            from them.
+          </p>
           <div className="grid gap-1.5">
             <Label htmlFor="automap-domains">Target domains</Label>
             <MultiSelect
@@ -168,6 +179,20 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
             {modeIdle && (
               <p className="text-muted-foreground text-xs">Applies once you choose domains or vocabularies.</p>
             )}
+          </div>
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="filters-locked"
+              className="mt-0.5"
+              checked={filters.locked}
+              onCheckedChange={(v) => saveFilters({ locked: !!v })}
+            />
+            <Label htmlFor="filters-locked" className="grid gap-0.5 font-normal">
+              <span className="font-medium">Lock these filters for mappers</span>
+              <span className="text-muted-foreground text-xs">
+                Mappers search and use AI suggest within them and cannot change them; admins still can.
+              </span>
+            </Label>
           </div>
           <div className="grid gap-2">
             <Label>

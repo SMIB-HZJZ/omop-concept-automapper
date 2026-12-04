@@ -1,5 +1,15 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { FileText, Filter, Hash, Languages, Loader2, RotateCcw, Search as SearchIcon, Sparkles } from "lucide-react";
+import {
+  FileText,
+  Filter,
+  Hash,
+  Languages,
+  Loader2,
+  Lock,
+  RotateCcw,
+  Search as SearchIcon,
+  Sparkles,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -38,9 +48,8 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import { useAutomapThreshold } from "@/hooks/useAutomapThreshold";
-import { useDomainMode } from "@/hooks/useDomainMode";
+import type { DomainMode } from "@/hooks/useDomainMode";
 import { useDebounce } from "@/hooks/useDebounce";
-import { usePersistentState } from "@/hooks/usePersistentState";
 import { isValidAtc7 } from "@/lib/atc7";
 import { ManualConceptIds } from "./ManualConceptIds";
 import { DrugPanel } from "./DrugPanel";
@@ -184,6 +193,14 @@ type Props = {
   othersHere: string[];
   /** The term is no longer in the list on the left (e.g. a colleague mapped or flagged it) */
   leftList?: boolean;
+  /** The search's domain and vocabulary filters, kept by the page (they start from the vocabulary's) */
+  domains: string[];
+  vocabularies: string[];
+  onFiltersChange: (next: { domains: string[]; vocabularies: string[] }) => void;
+  /** The vocabulary's filters are locked for this user (a mapper) */
+  filtersLocked: boolean;
+  /** How AI suggest applies the domains and vocabularies (the vocabulary's setting) */
+  domainMode: DomainMode;
 };
 
 type MapBody = { source_id: number; concept_ids: number[]; match_type: MatchType; replace: boolean };
@@ -203,10 +220,13 @@ export function ConceptDetail({
   onUndone,
   othersHere,
   leftList = false,
+  domains,
+  vocabularies,
+  onFiltersChange,
+  filtersLocked,
+  domainMode,
 }: Props) {
   const [name, setName] = useState(concept.source_concept_name);
-  const [domains, setDomains] = usePersistentState<string[]>("map-domains", []);
-  const [vocabularies, setVocabularies] = useState<string[]>([]);
   const [conceptClasses, setConceptClasses] = useState<string[]>([]);
   const detected = concept.atc7_codes?.[0] ?? null;
   const [useAtc7, setUseAtc7] = useState(isDrug && !!detected);
@@ -230,7 +250,6 @@ export function ConceptDetail({
     if (selected.size === 0) setMatchType("exact");
   }
   const [threshold] = useAutomapThreshold();
-  const [domainMode] = useDomainMode();
   // Drugs: the structure as auto-mapping reads it (from the CSV, or the name read by the AI),
   // which the user can edit; its matches are listed first and it shapes the search below
   const [editedStructure, setEditedStructure] = useState<DrugStructure | null>(null);
@@ -665,12 +684,22 @@ export function ConceptDetail({
                     idPrefix="map-filter"
                     values={{ domains, vocabularies, conceptClasses }}
                     onChange={(next) => {
-                      setDomains(next.domains);
-                      setVocabularies(next.vocabularies);
+                      if (!filtersLocked) onFiltersChange({ domains: next.domains, vocabularies: next.vocabularies });
                       setConceptClasses(next.conceptClasses);
                     }}
+                    disabled={filtersLocked ? ["domains", "vocabularies"] : []}
                   />
-                  <p className="text-muted-foreground -mt-2 text-xs">AI suggest uses the domain filter only.</p>
+                  {filtersLocked ? (
+                    <p className="text-muted-foreground -mt-2 flex items-start gap-1.5 text-xs">
+                      <Lock className="mt-px size-3 shrink-0" /> Domains and vocabularies are set for this vocabulary by
+                      an admin; AI suggest uses them too.
+                    </p>
+                  ) : (
+                    <p className="text-muted-foreground -mt-2 text-xs">
+                      Domains and vocabularies start from this vocabulary&apos;s Auto-map settings; AI suggest uses them
+                      too.
+                    </p>
+                  )}
                   {isDrug && (
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">

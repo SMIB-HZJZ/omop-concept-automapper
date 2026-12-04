@@ -1,5 +1,3 @@
-import { usePersistentState } from "@/hooks/usePersistentState";
-
 export type DomainMode = "restrict" | "prefer" | "all";
 
 /** Applies to the target domains and the target vocabularies alike. */
@@ -16,8 +14,3 @@ export const DOMAIN_MODES: { value: DomainMode; label: string; hint: string }[] 
     hint: "Search every domain and vocabulary and let the reranker decide.",
   },
 ];
-
-/** Domain (and vocabulary) preference shared by "Auto map settings" and the per-concept "AI suggest". */
-export function useDomainMode() {
-  return usePersistentState<DomainMode>("automap-domain-mode", "prefer");
-}

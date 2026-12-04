@@ -55,11 +55,18 @@ describe("buildSearchRequest", () => {
       "acetaminophen 500 MG Oral Tablet",
     ]);
     const term = { source_concept_name: "glukoza u krvi", atc7_codes: [] } as unknown as UnmappedItem;
-    expect(defaultSearchRequest(term, false, [], undefined, "blood glucose")).toEqual(buildSearchRequest(plain));
+    expect(defaultSearchRequest(term, false, [], [], undefined, "blood glucose")).toEqual(buildSearchRequest(plain));
   });
 
   it("is the panel's first request for the next term (the preload hits the same cache entry)", () => {
     const term = { source_concept_name: " Paracetamol 500 mg tablete ", atc7_codes: [] } as unknown as UnmappedItem;
-    expect(defaultSearchRequest(term, true, [], match)).toEqual(buildSearchRequest(input));
+    expect(defaultSearchRequest(term, true, [], [], match)).toEqual(buildSearchRequest(input));
+  });
+
+  it("starts from the vocabulary's domain and vocabulary filters", () => {
+    const term = { source_concept_name: "pregled", atc7_codes: [] } as unknown as UnmappedItem;
+    const r = defaultSearchRequest(term, false, ["Procedure"], ["SNOMED"]);
+    expect(r.domains).toEqual(["Procedure"]);
+    expect(r.vocabularies).toEqual(["SNOMED"]);
   });
 });

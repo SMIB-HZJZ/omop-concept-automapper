@@ -15,12 +15,15 @@ export function ConceptFilterFields({
   values,
   onChange,
   only,
+  disabled = [],
 }: {
   idPrefix: string;
   values: ConceptFilterValues;
   onChange: (values: ConceptFilterValues) => void;
   /** Show only some of the filters (the rest are placed elsewhere) */
   only?: (keyof ConceptFilterValues)[];
+  /** Filters shown but not changeable (e.g. locked for the vocabulary) */
+  disabled?: (keyof ConceptFilterValues)[];
 }) {
   const facets = useConceptFacets().data ?? [];
   return (
@@ -34,6 +37,7 @@ export function ConceptFilterFields({
             value={values[f.key]}
             onChange={(next) => onChange({ ...values, [f.key]: next })}
             placeholder={f.all}
+            disabled={disabled.includes(f.key)}
           />
         </div>
       ))}

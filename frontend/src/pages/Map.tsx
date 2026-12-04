@@ -36,7 +36,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/utils";
-import { usePersistentState } from "@/hooks/usePersistentState";
 import type { UnmappedItem } from "@/api/types";
 import { DataTable } from "@/components/DataTable";
 import { EmptyState, ErrorAlert, PageHeader } from "@/components/common";
@@ -45,6 +44,7 @@ import { CompactPager } from "@/components/Pagination";
 import { formatNumber } from "@/lib/format";
 import { VocabularySelector } from "@/components/VocabularySelector";
 import { useSelectedVocabulary } from "@/hooks/useSelectedVocabulary";
+import { searchFilters, type VocabularyFilters, vocabularyFilters } from "@/hooks/useVocabularyFilters";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -243,7 +243,15 @@ function isTyping(target: EventTarget | null) {
 }
 
 /** Everything below the vocabulary selector; keyed by vocabulary so paging and selection reset. */
-function VocabularyMapping({ vocabularyId, isDrug }: { vocabularyId: number; isDrug: boolean }) {
+function VocabularyMapping({
+  vocabularyId,
+  isDrug,
+  filters,
+}: {
+  vocabularyId: number;
+  isDrug: boolean;
+  filters: VocabularyFilters;
+}) {
   // A fixed page size: the compact pager has no size control
   const perPage = 50;
   const [selectedSource, setSelectedSource] = useState<string | null>(null);
@@ -259,6 +267,17 @@ function VocabularyMapping({ vocabularyId, isDrug }: { vocabularyId: number; isD
   const stats = useMappingStats(vocabularyId);
   const unmapped = useUnmapped(vocabularyId, page, perPage, view, q);
   const automap = useAutomapControls({ vocabularyId, isDrug });
+  const { isAdmin, user } = useAuth();
+
+  // The panel's domain and vocabulary filters start from the vocabulary's (Auto-map settings) and
+  // carry over from term to term. A change there replaces the user's own choice; locked, mappers
+  // keep the vocabulary's
+  const filtersLocked = filters.locked && !isAdmin;
+  const preset = searchFilters(filters);
+  const presetKey = JSON.stringify(preset);
+  const [own, setOwn] = useState<{ key: string; domains: string[]; vocabularies: string[] } | null>(null);
+  const search = own && own.key === presetKey && !filtersLocked ? own : preset;
+  const setSearchFilters = (next: { domains: string[]; vocabularies: string[] }) => setOwn({ key: presetKey, ...next });
 
   // The API clamps an out-of-range page (e.g. after mapping the last rows of the last page)
   const pages = unmapped.data?.pages ?? 1;
@@ -327,7 +346,7 @@ function VocabularyMapping({ vocabularyId, isDrug }: { vocabularyId: number; isD
 
   // Load the next term's candidates in the background, so moving on is instant
   const qc = useQueryClient();
-  const [mapDomains] = usePersistentState<string[]>("map-domains", []);
+  const { domains: mapDomains, vocabularies: mapVocabularies } = search;
   useEffect(() => {
     const idx = items.findIndex((i) => String(i.source_id) === selectedSource);
     const next = idx >= 0 ? items[idx + 1] : undefined;
@@ -336,23 +355,26 @@ function VocabularyMapping({ vocabularyId, isDrug }: { vocabularyId: number; isD
       // Its first search waits for the structure match (no AI call for names the vocabulary
       // knows): load the match, then the search built from it
       qc.fetchQuery(drugMatchQuery(next.source_id, null))
-        .then((match) => qc.prefetchQuery(searchQuery(defaultSearchRequest(next, isDrug, mapDomains, match))))
+        .then((match) =>
+          qc.prefetchQuery(searchQuery(defaultSearchRequest(next, isDrug, mapDomains, mapVocabularies, match))),
+        )
         .catch(() => {}); // the panel loads it again and shows any error
       return;
     }
-    void qc.prefetchQuery(searchQuery(defaultSearchRequest(next, isDrug, mapDomains)));
+    void qc.prefetchQuery(searchQuery(defaultSearchRequest(next, isDrug, mapDomains, mapVocabularies)));
     if (isDrug) return;
     // And its English search, which the panel adds once the translation is known
     qc.fetchQuery(translationQuery(next.source_id))
       .then((t) => {
         if (t.english)
-          void qc.prefetchQuery(searchQuery(defaultSearchRequest(next, isDrug, mapDomains, undefined, t.english)));
+          void qc.prefetchQuery(
+            searchQuery(defaultSearchRequest(next, isDrug, mapDomains, mapVocabularies, undefined, t.english)),
+          );
       })
       .catch(() => {});
-  }, [items, selectedSource, isDrug, mapDomains, qc]);
+  }, [items, selectedSource, isDrug, mapDomains, mapVocabularies, qc]);
 
   const allMapped = stats.data && stats.data.unmapped === 0;
-  const { isAdmin, user } = useAuth();
 
   // Presence: renew "I have this term open" while it is open, and see who else is where
   const presence = usePresence(vocabularyId, concept?.source_id ?? null);
@@ -447,6 +469,11 @@ function VocabularyMapping({ vocabularyId, isDrug }: { vocabularyId: number; isD
                 onUndone={(id) => select(String(id))}
                 othersHere={othersOn.get(concept.source_id) ?? []}
                 leftList={!found}
+                domains={search.domains}
+                vocabularies={search.vocabularies}
+                onFiltersChange={setSearchFilters}
+                filtersLocked={filtersLocked}
+                domainMode={filters.domainMode}
               />
             ) : (
               <div className="flex h-full flex-col [&>*]:flex-1">
@@ -490,7 +517,12 @@ export function MapPage() {
       />
       <VocabularySelector selection={selection} compact />
       {vocabularyId !== null && (
-        <VocabularyMapping key={vocabularyId} vocabularyId={vocabularyId} isDrug={selection.isDrug} />
+        <VocabularyMapping
+          key={vocabularyId}
+          vocabularyId={vocabularyId}
+          isDrug={selection.isDrug}
+          filters={vocabularyFilters(selection.vocabulary)}
+        />
       )}
     </div>
   );

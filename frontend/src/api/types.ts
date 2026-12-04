@@ -11,6 +11,7 @@ export type ModelOptions = S["ModelOptions"];
 export type VocabularyStatus = S["VocabularyStatus"];
 export type Atc7Stats = S["Atc7Stats"];
 export type SourceVocabulary = S["SourceVocabularyOut"];
+export type SourceVocabularyUpdate = S["SourceVocabularyUpdate"];
 export type UnmappedItem = S["UnmappedItem"];
 export type UnmappedPage = S["UnmappedPage"];
 export type MappedRow = S["MappedRow"];

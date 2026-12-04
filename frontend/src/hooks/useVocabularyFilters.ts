@@ -1,0 +1,77 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+import { api, errorMessage, unwrap } from "@/api/client";
+import { keys } from "@/api/queries";
+import type { SourceVocabulary } from "@/api/types";
+import type { DomainMode } from "@/hooks/useDomainMode";
+
+/** A source vocabulary's target filters, set in the Auto-map settings. The Map panel starts from
+ * them; locked, mappers cannot change them (and AI suggest applies them on the server). */
+export type VocabularyFilters = {
+  domains: string[];
+  vocabularies: string[];
+  domainMode: DomainMode;
+  locked: boolean;
+};
+
+export function vocabularyFilters(v: SourceVocabulary | null | undefined): VocabularyFilters {
+  return {
+    domains: v?.target_domains ?? [],
+    vocabularies: v?.target_vocabularies ?? [],
+    domainMode: v?.domain_mode ?? "prefer",
+    locked: v?.filters_locked ?? false,
+  };
+}
+
+/** What the Map panel's search starts from: nothing with "All" (every domain is searched). */
+export function searchFilters(f: VocabularyFilters): { domains: string[]; vocabularies: string[] } {
+  return f.domainMode === "all"
+    ? { domains: [], vocabularies: [] }
+    : { domains: f.domains, vocabularies: f.vocabularies };
+}
+
+const MUTATION_KEY = ["vocabulary-filters"];
+
+/** Saves a change to the vocabulary's filters at once, shown before the server answers. */
+export function useSaveVocabularyFilters(vocabularyId: number) {
+  const qc = useQueryClient();
+  const mutation = useMutation({
+    mutationKey: MUTATION_KEY,
+    mutationFn: async (change: Partial<VocabularyFilters>) =>
+      unwrap(
+        await api.PATCH("/api/source-vocabularies/{vocabulary_id}", {
+          params: { path: { vocabulary_id: vocabularyId } },
+          body: {
+            target_domains: change.domains,
+            target_vocabularies: change.vocabularies,
+            domain_mode: change.domainMode,
+            filters_locked: change.locked,
+          },
+        }),
+      ),
+    onMutate: async (change) => {
+      await qc.cancelQueries({ queryKey: keys.sourceVocabularies });
+      qc.setQueryData<SourceVocabulary[]>(keys.sourceVocabularies, (list) =>
+        list?.map((v) =>
+          v.id !== vocabularyId
+            ? v
+            : {
+                ...v,
+                target_domains: change.domains ?? v.target_domains,
+                target_vocabularies: change.vocabularies ?? v.target_vocabularies,
+                domain_mode: change.domainMode ?? v.domain_mode,
+                filters_locked: change.locked ?? v.filters_locked,
+              },
+        ),
+      );
+    },
+    onError: (err) => toast.error(`Filters not saved: ${errorMessage(err)}`),
+    // Refetch once the last of several quick changes is done, so an earlier answer does not undo a later one
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: MUTATION_KEY }) <= 1)
+        void qc.invalidateQueries({ queryKey: keys.sourceVocabularies });
+    },
+  });
+  return (change: Partial<VocabularyFilters>) => mutation.mutate(change);
+}

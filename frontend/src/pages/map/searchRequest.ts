@@ -50,6 +50,7 @@ export function defaultSearchRequest(
   concept: UnmappedItem,
   isDrug: boolean,
   domains: string[],
+  vocabularies: string[],
   drugMatch?: DrugMatch,
   english?: string | null,
 ): SearchRequest {
@@ -59,7 +60,7 @@ export function defaultSearchRequest(
     edited: false,
     limit: DEFAULT_LIMIT,
     domains,
-    vocabularies: [],
+    vocabularies,
     conceptClasses: [],
     atc7Codes: isDrug && detected ? [detected] : [],
     isDrug,
