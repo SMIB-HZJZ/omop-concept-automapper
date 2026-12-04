@@ -48,6 +48,8 @@ def test_automap_review_mode_then_accept_and_reject(
     client, user_headers, embedded, fake_reranker, no_name_match, admin_headers
 ):
     import_source_csv(client, admin_headers, 21)
+    # Picks under the threshold stay out of Review (a new vocabulary reviews from 5)
+    client.patch("/api/source-vocabularies/21", json={"review_from": 8}, headers=admin_headers)
     fake_reranker.overrides = {"headache": 5, "essential hypertension": None}
     task = _run(client, admin_headers, 21, drug_specific=True)
     assert task["status"] == "SUCCESS", task
@@ -107,6 +109,8 @@ def test_automap_keeps_the_latest_pick_below_the_threshold(
     client, admin_headers, user_headers, embedded, fake_reranker, no_name_match
 ):
     import_source_csv(client, admin_headers, 24)
+    # Picks under the threshold stay out of Review (a new vocabulary reviews from 5)
+    client.patch("/api/source-vocabularies/24", json={"review_from": 8}, headers=admin_headers)
     fake_reranker.overrides = {"headache": 5}
     task = _run(client, admin_headers, 24)
     assert task["result"]["below_threshold"] == 1, task["result"]

@@ -57,8 +57,8 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { defaultSearchRequest } from "./map/searchRequest";
 
 /** Columns of the term list; ``othersOn`` maps a source term to colleagues who have it open, and
- * ``threshold`` is the vocabulary's (named in the AI picks' tooltips). */
-const unmappedColumns = (othersOn: Map<number, string[]>, threshold: number): ColumnDef<UnmappedItem, unknown>[] => [
+ * ``reviewFrom`` is the vocabulary's (named in the AI picks' tooltips). */
+const unmappedColumns = (othersOn: Map<number, string[]>, reviewFrom: number): ColumnDef<UnmappedItem, unknown>[] => [
   {
     id: "term",
     header: "Source term",
@@ -137,7 +137,7 @@ const unmappedColumns = (othersOn: Map<number, string[]>, threshold: number): Co
         <Badge
           variant="outline"
           className={cn("gap-1", BAND_BADGE[confidenceBand(row.original.suggestion_confidence ?? 0)])}
-          title={`An AI suggestion (confidence ${row.original.suggestion_confidence}, threshold ${threshold}) is waiting in Review`}
+          title={`An AI suggestion (confidence ${row.original.suggestion_confidence}) is waiting in Review`}
         >
           <Sparkles className="size-3" /> {row.original.suggestion_confidence}
         </Badge>
@@ -148,7 +148,7 @@ const unmappedColumns = (othersOn: Map<number, string[]>, threshold: number): Co
           className={cn("gap-1 border-dashed", BAND_BADGE[confidenceBand(row.original.low_confidence ?? 0)])}
           title={`Last auto-mapping picked "${row.original.low_concept_name}"${
             row.original.low_extra_count ? ` (+ ${row.original.low_extra_count} more)` : ""
-          } with confidence ${row.original.low_confidence}, below the threshold (${threshold}), so it is not in Review`}
+          } with confidence ${row.original.low_confidence}, under "review from" (${reviewFrom}), so it is not in Review`}
         >
           <Sparkles className="size-3 opacity-70" /> {row.original.low_confidence}
         </Badge>
@@ -391,7 +391,7 @@ function VocabularyMapping({
     return by;
   }, [others]);
   const onlineOthers = useMemo(() => [...new Set(others.map((p) => p.username))], [others]);
-  const columns = useMemo(() => unmappedColumns(othersOn, filters.threshold), [othersOn, filters.threshold]);
+  const columns = useMemo(() => unmappedColumns(othersOn, filters.reviewFrom), [othersOn, filters.reviewFrom]);
   useEffect(() => () => void leaveVocabulary(vocabularyId).catch(() => {}), [vocabularyId]);
 
   return (

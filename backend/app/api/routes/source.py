@@ -85,6 +85,7 @@ _NOT_NULL = {
     "domain_mode",
     "filters_locked",
     "confidence_threshold",
+    "review_from",
 }
 
 
@@ -97,6 +98,12 @@ def update_vocabulary(
         if value is None and field in _NOT_NULL:
             continue  # null means "leave as it is" for settings that always have a value
         setattr(vocab, field, value)
+    if vocab.review_from > vocab.confidence_threshold:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Review from cannot be above the threshold (accept from)",
+        )
     session.add(vocab)
     session.commit()
     session.refresh(vocab)

@@ -6021,6 +6021,11 @@
             "type": "integer",
             "title": "Confidence Threshold",
             "default": 8
+          },
+          "review_from": {
+            "type": "integer",
+            "title": "Review From",
+            "default": 5
           }
         },
         "type": "object",
@@ -6165,6 +6170,19 @@
               }
             ],
             "title": "Confidence Threshold"
+          },
+          "review_from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review From"
           }
         },
         "type": "object",

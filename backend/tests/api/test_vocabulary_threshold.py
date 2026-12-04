@@ -1,6 +1,6 @@
-"""The confidence threshold belongs to the vocabulary, and the Review queue follows it: a pick that
-stayed under the threshold waits in Review once the threshold is lowered to its confidence, and
-goes back when it is raised again."""
+"""A vocabulary has two thresholds: the confidence threshold ("accept from"), which auto-map and AI
+suggest judge by, and "review from": a pick under the threshold waits in Review once "review from"
+is at or under its confidence, and goes back when it is raised again."""
 
 from app.api.routes import mapping as mapping_routes
 from app.worker.tasks.automap import persist_outcome
@@ -17,8 +17,8 @@ def _automap(client, headers, **body):
     return client.get(f"/api/tasks/{resp.json()['task_id']}", headers=headers).json()
 
 
-def _threshold(client, headers, value):
-    resp = client.patch(URL, json={"confidence_threshold": value}, headers=headers)
+def _review_from(client, headers, value):
+    resp = client.patch(URL, json={"review_from": value}, headers=headers)
     assert resp.status_code == 200, resp.text
     return resp
 
@@ -45,7 +45,7 @@ def test_threshold_is_stored_on_the_vocabulary(client, admin_headers, user_heade
         for v in client.get("/api/source-vocabularies", headers=user_headers).json()
         if v["id"] == 284
     )
-    assert vocab["confidence_threshold"] == 8
+    assert (vocab["confidence_threshold"], vocab["review_from"]) == (8, 5)
     resp = client.patch(url, json={"confidence_threshold": 6}, headers=admin_headers)
     assert resp.json()["confidence_threshold"] == 6
     for bad in (0, 11):
@@ -56,6 +56,17 @@ def test_threshold_is_stored_on_the_vocabulary(client, admin_headers, user_heade
     assert (
         client.patch(url, json={"confidence_threshold": 7}, headers=user_headers).status_code == 403
     )
+    # "Review from" at most the threshold, also when only one of them changes
+    assert client.patch(url, json={"review_from": 6}, headers=admin_headers).status_code == 200
+    assert client.patch(url, json={"review_from": 7}, headers=admin_headers).status_code == 422
+    assert (
+        client.patch(url, json={"confidence_threshold": 5}, headers=admin_headers).status_code
+        == 422
+    )
+    both = client.patch(
+        url, json={"confidence_threshold": 5, "review_from": 4}, headers=admin_headers
+    )
+    assert (both.json()["confidence_threshold"], both.json()["review_from"]) == (5, 4)
     client.delete(url, headers=admin_headers)
 
 
@@ -63,6 +74,8 @@ def test_review_follows_the_threshold(
     client, admin_headers, user_headers, embedded, fake_reranker, no_name_match
 ):
     import_source_csv(client, admin_headers, VID)
+    # Only accepted picks wait in Review at first
+    _review_from(client, admin_headers, 8)
     fake_reranker.overrides = {"headache": 5, "essential hypertension": None}
     # Without a threshold in the request the run uses the vocabulary's (8)
     result = _automap(client, admin_headers)["result"]
@@ -75,7 +88,7 @@ def test_review_follows_the_threshold(
     assert headache in {t["source_id"] for t in todo}
 
     # Lowered to its confidence: the headache pick waits in Review like the others
-    _threshold(client, admin_headers, 5)
+    _review_from(client, admin_headers, 5)
     stats, review, todo, suggested, below = _waiting(client, user_headers)
     assert stats == 3 and below == []
     item = next(r for r in review if r["source_id"] == headache)
@@ -122,13 +135,13 @@ def test_review_follows_the_threshold(
     )
 
     # Raised again: back under the threshold, nothing was moved
-    _threshold(client, admin_headers, 6)
+    _review_from(client, admin_headers, 6)
     stats, review, todo, suggested, below = _waiting(client, user_headers)
     assert stats == 2 and [b["source_id"] for b in below] == [headache]
     assert headache in {t["source_id"] for t in todo}
 
     # Accepting it while it waits maps the term and records the decision for calibration
-    _threshold(client, admin_headers, 5)
+    _review_from(client, admin_headers, 5)
     resp = client.post("/api/suggestions/accept", json={"ids": [item["id"]]}, headers=user_headers)
     assert resp.status_code == 200, resp.text
     assert resp.json()["count"] == 1
@@ -189,6 +202,7 @@ def test_a_new_below_threshold_pick_gets_a_new_id(
     new one by the old id."""
     import_source_csv(client, admin_headers, 286)
     url = "/api/source-vocabularies/286"
+    client.patch(url, json={"review_from": 8}, headers=admin_headers)
 
     def below():
         return client.get(
@@ -210,7 +224,7 @@ def test_a_new_below_threshold_pick_gets_a_new_id(
     run()
     [second] = below()
     assert second["confidence"] == 4 and second["id"] != first["id"]
-    client.patch(url, json={"confidence_threshold": 4}, headers=admin_headers)
+    client.patch(url, json={"review_from": 4}, headers=admin_headers)
     stale = client.post(
         "/api/suggestions/accept", json={"ids": [first["id"]]}, headers=user_headers
     )

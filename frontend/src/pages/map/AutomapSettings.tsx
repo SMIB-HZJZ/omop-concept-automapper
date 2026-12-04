@@ -19,7 +19,13 @@ import { DOMAIN_MODES, type DomainMode } from "@/hooks/useDomainMode";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import { useSelectedVocabulary } from "@/hooks/useSelectedVocabulary";
 import { useStartTask } from "@/hooks/useStartTask";
-import { DEFAULT_THRESHOLD, useSaveVocabularyFilters, vocabularyFilters } from "@/hooks/useVocabularyFilters";
+import {
+  acceptFromChange,
+  DEFAULT_REVIEW_FROM,
+  DEFAULT_THRESHOLD,
+  useSaveVocabularyFilters,
+  vocabularyFilters,
+} from "@/hooks/useVocabularyFilters";
 import { facetOptions } from "@/lib/conceptFacets";
 import { useLatestTask } from "@/hooks/useTasks";
 import { AutomapDoneLine, AutomapResult } from "./AutomapResult";
@@ -49,6 +55,9 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
   // Shown while the slider is dragged; saved on release (each save changes what waits in Review)
   const [dragged, setDragged] = useState<number | null>(null);
   const threshold = dragged ?? filters.threshold;
+  const [draggedReview, setDraggedReview] = useState<number | null>(null);
+  // At most the threshold (shown so while the threshold slider is dragged below it)
+  const reviewFrom = Math.min(draggedReview ?? filters.reviewFrom, threshold);
   // Drug mode comes from the vocabulary type (set on the vocabulary bar)
   const drugSpecific = isDrug;
   const [mode, setMode] = useState<"review" | "commit">("review");
@@ -199,10 +208,10 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
           </div>
           <div className="grid gap-2">
             <Label>
-              Confidence threshold: <span className="tabular-nums">{threshold}</span>
+              Accept from: <span className="tabular-nums">{threshold}</span>
             </Label>
             <Slider
-              thumbLabel="Confidence threshold"
+              thumbLabel="Accept from"
               min={1}
               max={10}
               step={1}
@@ -210,13 +219,33 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
               onValueChange={(v) => setDragged(v[0] ?? DEFAULT_THRESHOLD)}
               onValueCommit={(v) => {
                 setDragged(null);
-                saveFilters({ threshold: v[0] ?? DEFAULT_THRESHOLD });
+                saveFilters(acceptFromChange(v[0] ?? DEFAULT_THRESHOLD, filters));
               }}
             />
             <p className="text-muted-foreground text-xs">
-              Minimum confidence (1–10) to accept a pick, saved for this vocabulary; everyone&apos;s AI suggest uses it.
-              Review follows it: lowering it also sends earlier picks with that confidence to Review, raising it takes
-              them back.
+              Confidence (1–10) from which a pick counts as accepted: queued for Review, or mapped in commit mode. Under
+              it, the AI first tries harder (rewritten search, agent). Everyone&apos;s AI suggest judges by it.
+            </p>
+          </div>
+          <div className="grid gap-2">
+            <Label>
+              Review from: <span className="tabular-nums">{reviewFrom}</span>
+            </Label>
+            <Slider
+              thumbLabel="Review from"
+              min={1}
+              max={threshold}
+              step={1}
+              value={[reviewFrom]}
+              onValueChange={(v) => setDraggedReview(v[0] ?? DEFAULT_REVIEW_FROM)}
+              onValueCommit={(v) => {
+                setDraggedReview(null);
+                saveFilters({ reviewFrom: v[0] ?? DEFAULT_REVIEW_FROM });
+              }}
+            />
+            <p className="text-muted-foreground text-xs">
+              Picks under &ldquo;accept from&rdquo; still wait in Review from this confidence on; lower ones stay in the
+              term list as hints. Takes effect at once for earlier runs too; nothing is mapped by it.
             </p>
           </div>
           <DrugModeNote isDrug={drugSpecific} />

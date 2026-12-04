@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/auth/useAuth";
 import { useSelectedVocabulary } from "@/hooks/useSelectedVocabulary";
-import { useSaveVocabularyFilters, vocabularyFilters } from "@/hooks/useVocabularyFilters";
+import { acceptFromChange, useSaveVocabularyFilters, vocabularyFilters } from "@/hooks/useVocabularyFilters";
 import { methodLabel } from "@/lib/methods";
 
 const percent = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
@@ -18,7 +18,8 @@ const percent = (x: number | null | undefined) => (x == null ? "—" : `${Math.r
 export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null }) {
   const { isAdmin } = useAuth();
   // The Review page's vocabulary (the same selection) and its threshold
-  const { threshold } = vocabularyFilters(useSelectedVocabulary().vocabulary);
+  const filters = vocabularyFilters(useSelectedVocabulary().vocabulary);
+  const { threshold } = filters;
   const saveFilters = useSaveVocabularyFilters(vocabularyId ?? 0);
   const calibration = useQuery({
     queryKey: ["calibration", vocabularyId],
@@ -50,19 +51,15 @@ export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null
               recommendation.
             </>
           )}{" "}
-          This vocabulary&apos;s threshold: <b>{threshold}</b>.
+          This vocabulary accepts from <b>{threshold}</b>.
           {isAdmin && vocabularyId !== null && recommended && recommended !== threshold && (
             <Button
               size="sm"
               variant="link"
               className="h-auto px-1"
               onClick={() => {
-                saveFilters({ threshold: recommended });
-                toast.success(
-                  recommended < threshold
-                    ? `Threshold set to ${recommended}: earlier picks with that confidence now wait in Review`
-                    : `Threshold set to ${recommended}`,
-                );
+                saveFilters(acceptFromChange(recommended, filters));
+                toast.success(`Accept from set to ${recommended}`);
               }}
             >
               use {recommended}

@@ -42,7 +42,7 @@ def list_source_vocabularies(session: Session) -> list[dict]:
             """
             SELECT v.id, v.name, v.description, v.is_drug, v.source_language, v.code_vocabularies,
                    v.created_at, v.locked, v.draft_note, v.target_domains, v.target_vocabularies,
-                   v.domain_mode, v.filters_locked, v.confidence_threshold,
+                   v.domain_mode, v.filters_locked, v.confidence_threshold, v.review_from,
                    (SELECT MAX(number) FROM mapping_release r WHERE r.vocabulary_id = v.id)
                        AS latest_release,
                    COUNT(sc.source_id) AS concept_count,
@@ -114,13 +114,13 @@ def delete_vocabulary(session: Session, vocabulary_id: int) -> int:
 def in_review(ms: str = "ms", sc: str = "sc") -> str:
     """SQL condition: the suggestion row ``ms`` (of the term ``sc``) waits in Review.
 
-    That is a pending pick, or a below-threshold pick whose confidence reaches the vocabulary's
-    current threshold (the threshold was lowered since the run) unless the term also has a pending
-    one. Lowering the threshold thus sends earlier picks to Review, raising it takes them back;
-    nothing is moved. A term has at most one pick of each kind, so at most one row matches."""
+    That is a pending pick (auto-map accepted it), or a pick under the threshold whose confidence
+    reaches the vocabulary's current "review from", unless the term also has a pending one.
+    Lowering "review from" thus sends earlier picks to Review, raising it takes them back; nothing
+    is moved. A term has at most one pick of each kind, so at most one row matches."""
     return (
         f"({ms}.status = 'pending' OR ({ms}.status = 'below_threshold'"
-        f" AND {ms}.confidence >= (SELECT tv.confidence_threshold FROM source_vocabulary tv"
+        f" AND {ms}.confidence >= (SELECT tv.review_from FROM source_vocabulary tv"
         f" WHERE tv.id = {sc}.source_vocabulary_id)"
         f" AND NOT EXISTS (SELECT 1 FROM mapping_suggestion tp"
         f" WHERE tp.source_id = {ms}.source_id AND tp.status = 'pending')))"

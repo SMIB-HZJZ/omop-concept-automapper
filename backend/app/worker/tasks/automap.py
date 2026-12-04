@@ -42,7 +42,7 @@ _BELOW_THRESHOLD_SQL = text(
     """
 )
 # The term's earlier below-threshold pick goes first: a new pick gets a new id, so a Review page
-# still showing the old one (from when a lower threshold let it wait there) cannot accept it
+# still showing the old one (from when a lower "review from" let it wait there) cannot accept it
 _DROP_BELOW_THRESHOLD_SQL = text(
     "DELETE FROM mapping_suggestion WHERE source_id = :s AND status = 'below_threshold'"
 )
@@ -84,7 +84,8 @@ def persist_outcome(
         # The term before any suggestion or mapping row (see mapping.lock_terms)
         mapping.lock_terms(session, [state["source_id"]])
         # The run chose its terms at the start; a pick that waits in Review since (the threshold
-        # was lowered meanwhile) belongs to the reviewers and is neither replaced nor removed
+        # or "review from" was lowered meanwhile) belongs to the reviewers and is neither replaced nor
+        # removed
         waiting = session.execute(
             text(
                 "SELECT EXISTS (SELECT 1 FROM mapping_suggestion ms"

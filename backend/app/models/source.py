@@ -39,9 +39,11 @@ class SourceVocabulary(SQLModel, table=True):
     )
     domain_mode: str = "prefer"  # restrict | prefer | all
     filters_locked: bool = False
-    # Auto-map and AI suggest accept picks from this confidence on; a below-threshold pick that
-    # reaches it (after the threshold was lowered) counts as waiting in Review
+    # "Accept from": auto-map accepts picks from this confidence on (queued for Review, or mapped
+    # in commit mode), and AI suggest judges by it
     confidence_threshold: int = 8
+    # "Review from": a pick under the threshold still waits in Review from this confidence on
+    review_from: int = 5
 
 
 class SourceConcept(SQLModel, table=True):

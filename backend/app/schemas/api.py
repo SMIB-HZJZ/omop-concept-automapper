@@ -173,6 +173,9 @@ class Atc7Stats(BaseModel):
 # all: search every domain and let the reranker decide
 DomainMode = Literal["restrict", "prefer", "all"]
 
+# A new vocabulary's "review from" (picks under the threshold from this confidence wait in Review)
+DEFAULT_REVIEW_FROM = 5
+
 
 class SourceVocabularyOut(BaseModel):
     id: int
@@ -194,9 +197,11 @@ class SourceVocabularyOut(BaseModel):
     target_vocabularies: list[str] = []
     domain_mode: DomainMode = "prefer"
     filters_locked: bool = False
-    # Auto-map and AI suggest accept picks from this confidence on; earlier picks under it that
-    # reach it wait in Review
+    # "Accept from": auto-map accepts picks from this confidence on (queued, or mapped in commit
+    # mode) and AI suggest judges by it
     confidence_threshold: int = DEFAULT_CONFIDENCE_THRESHOLD
+    # "Review from": picks under the threshold wait in Review from this confidence on
+    review_from: int = DEFAULT_REVIEW_FROM
 
 
 VOCABULARY_NAME_MAX = 100
@@ -272,6 +277,7 @@ class SourceVocabularyUpdate(BaseModel):
     domain_mode: DomainMode | None = None
     filters_locked: bool | None = None
     confidence_threshold: int | None = Field(default=None, ge=1, le=10)
+    review_from: int | None = Field(default=None, ge=1, le=10)
 
     @field_validator("target_domains", "target_vocabularies")
     @classmethod
@@ -686,9 +692,9 @@ class AutomapRequest(BaseModel):
     domains: list[str] = []
     # Target OMOP vocabularies (optional; empty: any), under the same domain_mode
     vocabularies: list[str] = Field(default=[], max_length=100)
-    # None (what the app sends): the vocabulary's confidence threshold. Another value decides this
-    # run only; Review still follows the vocabulary's, so with a higher one, picks between the two
-    # are reported below the threshold but wait in Review
+    # None (what the app sends): the vocabulary's confidence threshold ("accept from"). Another
+    # value decides this run only; picks under it still wait in Review from the vocabulary's
+    # "review from" on
     threshold: int | None = Field(default=None, ge=1, le=10)
     drug_specific: bool = False
     mode: Literal["review", "commit"] = "review"

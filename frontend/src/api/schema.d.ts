@@ -2054,6 +2054,11 @@ export interface components {
              * @default 8
              */
             confidence_threshold: number;
+            /**
+             * Review From
+             * @default 5
+             */
+            review_from: number;
         };
         /** SourceVocabularyUpdate */
         SourceVocabularyUpdate: {
@@ -2080,6 +2085,8 @@ export interface components {
             filters_locked?: boolean | null;
             /** Confidence Threshold */
             confidence_threshold?: number | null;
+            /** Review From */
+            review_from?: number | null;
         };
         /** SuggestProgress */
         SuggestProgress: {

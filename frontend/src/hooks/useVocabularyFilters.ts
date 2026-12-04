@@ -13,12 +13,16 @@ export type VocabularyFilters = {
   vocabularies: string[];
   domainMode: DomainMode;
   locked: boolean;
-  /** Confidence (1–10) from which auto-map and AI suggest accept a pick; Review follows it */
+  /** "Accept from": confidence (1–10) from which auto-map accepts a pick (and AI suggest calls it
+   * accepted); commit mode maps from it */
   threshold: number;
+  /** "Review from": picks under the threshold still wait in Review from this confidence on */
+  reviewFrom: number;
 };
 
-/** The threshold of a vocabulary that has none yet (as the server's default). */
+/** The server's defaults for a vocabulary. */
 export const DEFAULT_THRESHOLD = 8;
+export const DEFAULT_REVIEW_FROM = 5;
 
 // One empty list, so effects that depend on the filters do not rerun on every render
 const NONE: string[] = [];
@@ -30,6 +34,7 @@ export function vocabularyFilters(v: SourceVocabulary | null | undefined): Vocab
     domainMode: v?.domain_mode ?? "prefer",
     locked: v?.filters_locked ?? false,
     threshold: v?.confidence_threshold ?? DEFAULT_THRESHOLD,
+    reviewFrom: v?.review_from ?? DEFAULT_REVIEW_FROM,
   };
 }
 
@@ -59,6 +64,7 @@ export function useSaveVocabularyFilters(vocabularyId: number) {
             domain_mode: change.domainMode,
             filters_locked: change.locked,
             confidence_threshold: change.threshold,
+            review_from: change.reviewFrom,
           },
         }),
       ),
@@ -75,6 +81,7 @@ export function useSaveVocabularyFilters(vocabularyId: number) {
                 domain_mode: change.domainMode ?? v.domain_mode,
                 filters_locked: change.locked ?? v.filters_locked,
                 confidence_threshold: change.threshold ?? v.confidence_threshold,
+                review_from: change.reviewFrom ?? v.review_from,
               },
         ),
       );
@@ -83,10 +90,16 @@ export function useSaveVocabularyFilters(vocabularyId: number) {
     // Refetch once the last of several quick changes is done, so an earlier answer does not undo a later one
     onSettled: (_data, _error, change) => {
       // What waits in Review follows the threshold: its lists and counts change with it
-      if (change.threshold !== undefined) void qc.invalidateQueries({ queryKey: keys.vocab(vocabularyId) });
+      if (change.threshold !== undefined || change.reviewFrom !== undefined)
+        void qc.invalidateQueries({ queryKey: keys.vocab(vocabularyId) });
       if (qc.isMutating({ mutationKey: MUTATION_KEY }) <= 1)
         void qc.invalidateQueries({ queryKey: keys.sourceVocabularies });
     },
   });
   return (change: Partial<VocabularyFilters>) => mutation.mutate(change);
+}
+
+/** A new "accept from", lowering "review from" with it when it would end up above. */
+export function acceptFromChange(threshold: number, current: VocabularyFilters): Partial<VocabularyFilters> {
+  return current.reviewFrom > threshold ? { threshold, reviewFrom: threshold } : { threshold };
 }
