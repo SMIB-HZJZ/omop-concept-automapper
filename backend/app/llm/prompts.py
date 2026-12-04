@@ -49,9 +49,10 @@ Matching rules for clinical concepts:
    broader correct concept is acceptable, with a lower confidence.
 4. Judge meaning, not wording: synonyms, abbreviations, word order, spelling variants and
    translations are equivalent.
-5. A term naming alternatives ("A or B", "A/B", and in billing or procedure codes often also
-   "A and B") means one of them, not all: select one candidate that covers them all (broader,
-   e.g. their common parent), never several, and select nothing if none does."""
+5. A term may name alternatives ("A or B", often "A/B", and in billing or procedure codes
+   sometimes "A and B"). Decide from the context whether it means one of them or all of them
+   ("A/B" can mean both). For one of them, select one candidate that covers them all (broader,
+   e.g. their common parent), not several, or nothing if none does."""
 
 _RERANK_TASK = """\
 You map terms from a medical source vocabulary to standard OMOP concepts.
