@@ -1,4 +1,4 @@
-import { asMatchType, type MatchType } from "@/api/types";
+import { MATCH_TYPES, type MatchType } from "@/api/types";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -17,8 +17,10 @@ const MATCH_TYPE_INFO: Record<MatchType, { label: string; hint: string }> = {
  * pick without one (older suggestions). */
 export function MatchTypeBadge({ value, className }: { value: string | null | undefined; className?: string }) {
   if (!value) return null;
-  const type = asMatchType(value);
-  const { label, hint } = MATCH_TYPE_INFO[type];
+  // A value the app does not know (older data) is shown as it is, marked to look at
+  const known = MATCH_TYPES.includes(value as MatchType);
+  const type = known ? (value as MatchType) : null;
+  const { label, hint } = type ? MATCH_TYPE_INFO[type] : { label: value, hint: "Not a known match type" };
   return (
     <Badge
       variant="outline"
