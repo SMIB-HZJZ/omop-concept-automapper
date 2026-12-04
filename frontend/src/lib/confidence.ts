@@ -1,11 +1,12 @@
-/** Confidence (1–10) against a vocabulary's threshold: how sure, read at a glance. */
+/** Confidence (1–10) on a fixed scale, the same whatever a vocabulary's threshold: how sure the AI
+ * was, read at a glance. The threshold only decides what waits in Review. */
 export type ConfidenceBand = "strong" | "pass" | "near" | "low";
 
-/** strong: 2+ above the threshold; pass: at it or 1 above; near: 1–2 below; low: further below. */
-export function confidenceBand(value: number, threshold: number): ConfidenceBand {
-  if (value >= threshold + 2) return "strong";
-  if (value >= threshold) return "pass";
-  if (value >= threshold - 2) return "near";
+/** strong: 8–10; pass: 6–7; near: 4–5; low: 1–3. */
+export function confidenceBand(value: number): ConfidenceBand {
+  if (value >= 8) return "strong";
+  if (value >= 6) return "pass";
+  if (value >= 4) return "near";
   return "low";
 }
 
@@ -26,8 +27,8 @@ export const BAND_BADGE: Record<ConfidenceBand, string> = {
 };
 
 export const BAND_LABEL: Record<ConfidenceBand, string> = {
-  strong: "well above the threshold",
-  pass: "at or just above the threshold",
-  near: "just below the threshold",
-  low: "well below the threshold",
+  strong: "high",
+  pass: "fairly high",
+  near: "middling",
+  low: "low",
 };
