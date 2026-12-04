@@ -56,8 +56,13 @@ def persist_outcome(
     domains: list[str],
     task_id: str | None,
     user_id: int | None,
+    replace_waiting: bool = False,
 ) -> str:
     """Store the decision. Returns 'queued', 'below_threshold' or 'skipped'.
+
+    With ``replace_waiting`` (a re-run of the terms in Review) a new pick replaces the term's pick
+    waiting in Review; that pick is dropped, not rejected, so calibration does not count it. A
+    run that finds nothing for such a term keeps the waiting pick.
 
     A selection under the confidence threshold is kept (one row per term, the latest run wins);
     it waits in Review from the vocabulary's "review from" on, and is a hint in the Map list
@@ -85,8 +90,8 @@ def persist_outcome(
         # The term before any suggestion or mapping row (see mapping.lock_terms)
         mapping.lock_terms(session, [state["source_id"]])
         # The run chose its terms at the start; a pick that waits in Review since (the threshold
-        # or "review from" was lowered meanwhile) belongs to the reviewers and is neither replaced nor
-        # removed
+        # or "review from" was lowered meanwhile) belongs to the reviewers and is neither replaced
+        # nor removed, unless the run re-runs the terms in Review and has a new pick
         waiting = session.execute(
             text(
                 "SELECT EXISTS (SELECT 1 FROM mapping_suggestion ms"
@@ -95,8 +100,15 @@ def persist_outcome(
             ),
             {"s": state["source_id"]},
         ).scalar_one()
-        if waiting:
+        has_pick = bool(selected) and (accepted or state.get("confidence") is not None)
+        if waiting and not (replace_waiting and has_pick):
             return "skipped"
+        if waiting:
+            # Replaced by the new pick (a below-threshold one goes with the statements below)
+            session.execute(
+                text("DELETE FROM mapping_suggestion WHERE source_id = :s AND status = 'pending'"),
+                {"s": state["source_id"]},
+            )
         if not accepted:
             if selected and state.get("confidence") is not None:
                 session.execute(_DROP_BELOW_THRESHOLD_SQL, params)
@@ -159,6 +171,7 @@ async def automap_concepts(
     vocabulary_context: str | None = None,
     source_language: str | None = None,
     vocabularies: list[str] | None = None,
+    replace_waiting: bool = False,
 ) -> dict:
     compiled = compiled or get_pipeline(pipeline)
     counts = {
@@ -236,6 +249,7 @@ async def automap_concepts(
                 result = await asyncio.to_thread(
                     persist_outcome,
                     state,
+                    replace_waiting=replace_waiting,
                     pipeline=pipeline,
                     domains=domains,
                     task_id=task_id,
@@ -295,12 +309,16 @@ def run_automap(
     user_id: int | None = None,
     domain_mode: str = "prefer",
     vocabularies: list[str] | None = None,
+    # Also re-run the terms waiting in Review: their picks are replaced, not rejected
+    rerun_review: bool = False,
 ) -> dict:
     pipeline = pipeline or default_pipeline(drug_specific)
     compiled = get_pipeline(pipeline)  # resolved once; also fails fast on an invalid pipeline
     with session_scope() as session:
         cfg = get_effective_config(session)
-        concepts = mapping.get_unmapped_concepts_for_automap(session, vocabulary_id, limit)
+        concepts = mapping.get_unmapped_concepts_for_automap(
+            session, vocabulary_id, limit, include_review=rerun_review
+        )
         vocabulary = session.get(SourceVocabulary, vocabulary_id)
         code_vocabularies = list(vocabulary.code_vocabularies or []) if vocabulary else []
         source_language = vocabulary.source_language if vocabulary else None
@@ -340,6 +358,7 @@ def run_automap(
                 vocabulary_context=context,
                 source_language=source_language,
                 vocabularies=vocabularies,
+                replace_waiting=rerun_review,
             )
         finally:
             await aclose_async_client()
@@ -350,6 +369,7 @@ def run_automap(
         "vocabulary_id": vocabulary_id,
         "total_concepts": len(concepts),
         "mode": "review",
+        "rerun_review": rerun_review,
         "pipeline": pipeline,
         "mapping_method": "auto_drug" if drug_specific else "auto_standard",
         "confidence_threshold": threshold,

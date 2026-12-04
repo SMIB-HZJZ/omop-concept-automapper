@@ -1222,6 +1222,11 @@ export interface components {
              * @enum {string}
              */
             domain_mode: "restrict" | "prefer" | "all";
+            /**
+             * Rerun Review
+             * @default false
+             */
+            rerun_review: boolean;
         };
         /** Body_import_concepts_api_source_vocabularies__vocabulary_id__concepts_import_post */
         Body_import_concepts_api_source_vocabularies__vocabulary_id__concepts_import_post: {

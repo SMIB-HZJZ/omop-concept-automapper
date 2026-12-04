@@ -3662,6 +3662,11 @@
             ],
             "title": "Domain Mode",
             "default": "prefer"
+          },
+          "rerun_review": {
+            "type": "boolean",
+            "title": "Rerun Review",
+            "default": false
           }
         },
         "type": "object",

@@ -61,6 +61,8 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
   // Drug mode comes from the vocabulary type (set on the vocabulary bar)
   const drugSpecific = isDrug;
   const [limit, setLimit] = useState("");
+  // Not remembered: a re-run of the whole Review queue is a deliberate, one-off choice
+  const [rerunReview, setRerunReview] = useState(false);
   const [open, setOpen] = useState(false);
   // A released vocabulary is locked until an admin starts the next release
   const locked = selection.vocabulary?.locked ?? false;
@@ -98,6 +100,7 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
               // The default pipeline for the vocabulary type (drug or general)
               pipeline: null,
               limit: limit ? Number(limit) : null,
+              rerun_review: rerunReview,
             },
           }),
         ),
@@ -265,6 +268,21 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
               value={limit}
               onChange={(e) => setLimit(e.target.value)}
             />
+          </div>
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="automap-rerun-review"
+              className="mt-0.5"
+              checked={rerunReview}
+              onCheckedChange={(v) => setRerunReview(!!v)}
+            />
+            <Label htmlFor="automap-rerun-review" className="grid gap-0.5 font-normal">
+              <span className="font-medium">Also re-run terms waiting in Review</span>
+              <span className="text-muted-foreground text-xs">
+                Their picks are replaced by the new ones (not counted as rejected); a term the run finds nothing for
+                keeps its pick. Use it after changing the settings or the prompts.
+              </span>
+            </Label>
           </div>
           <Button variant="cta" className="w-full gap-2" onClick={() => void submit()} disabled={busy}>
             <Bot className="size-4" /> Start auto mapping

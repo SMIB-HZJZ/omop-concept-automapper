@@ -228,3 +228,51 @@ def test_a_new_below_threshold_pick_gets_a_new_id(
     )
     assert stale.json()["count"] == 0
     client.delete(url, headers=admin_headers)
+
+
+def test_rerun_replaces_picks_waiting_in_review(
+    client, admin_headers, user_headers, embedded, fake_reranker, no_name_match
+):
+    """A re-run of the terms in Review replaces their picks without rejecting them; a term the
+    run finds nothing for keeps its pick."""
+    import_source_csv(client, admin_headers, 287)
+    url = "/api/source-vocabularies/287"
+
+    def run(**body):
+        resp = client.post(
+            f"{url}/automap",
+            json={"domains": ["Drug", "Condition"], "drug_specific": True, **body},
+            headers=admin_headers,
+        )
+        assert resp.status_code == 202, resp.text
+        return client.get(f"/api/tasks/{resp.json()['task_id']}", headers=admin_headers).json()
+
+    def waiting():
+        items = client.get(f"{url}/suggestions", headers=user_headers).json()["items"]
+        return {i["source_concept_name"]: (i["id"], i["confidence"]) for i in items}
+
+    fake_reranker.overrides = {"headache": 5, "essential hypertension": None}
+    run()
+    before = waiting()  # review from 5: the headache pick waits too
+    assert set(before) == {"metformin 500 mg tableta", "type 2 diabetes", "headache"}
+
+    # Without the option the waiting terms are left alone
+    assert run()["result"]["processed"] == 1  # only the term without a match
+
+    fake_reranker.overrides = {
+        "headache": 6,
+        "type 2 diabetes": None,  # nothing this time: keeps its pick
+        "essential hypertension": None,
+    }
+    result = run(rerun_review=True)["result"]
+    assert result["rerun_review"] is True and result["processed"] == 4
+    after = waiting()
+    assert after["headache"][1] == 6 and after["headache"][0] != before["headache"][0]
+    assert after["metformin 500 mg tableta"][0] != before["metformin 500 mg tableta"][0]
+    assert after["type 2 diabetes"] == before["type 2 diabetes"]
+    # Replaced picks were dropped, not rejected: calibration does not count them
+    rejected = client.get(
+        f"{url}/suggestions", params={"status": "rejected"}, headers=user_headers
+    ).json()
+    assert rejected["total"] == 0
+    client.delete(url, headers=admin_headers)

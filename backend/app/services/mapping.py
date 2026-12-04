@@ -250,8 +250,18 @@ def set_flag(
 
 
 def get_unmapped_concepts_for_automap(
-    session: Session, vocabulary_id: int, limit: int | None = None
+    session: Session, vocabulary_id: int, limit: int | None = None, include_review: bool = False
 ) -> list[dict]:
+    """Unmapped, unflagged terms, most frequent first; terms waiting in Review only with
+    ``include_review`` (a re-run that replaces their picks)."""
+    waiting = (
+        ""
+        if include_review
+        else f"""AND NOT EXISTS (
+                  SELECT 1 FROM mapping_suggestion ms
+                  WHERE ms.source_id = sc.source_id AND {in_review()}
+              )"""
+    )
     rows = session.execute(
         text(
             f"""
@@ -260,10 +270,7 @@ def get_unmapped_concepts_for_automap(
             FROM source_concepts sc
             WHERE sc.source_vocabulary_id = :v AND sc.flag IS NULL
               AND NOT EXISTS (SELECT 1 FROM source_standard_map m WHERE m.source_id = sc.source_id)
-              AND NOT EXISTS (
-                  SELECT 1 FROM mapping_suggestion ms
-                  WHERE ms.source_id = sc.source_id AND {in_review()}
-              )
+              {waiting}
             ORDER BY sc.freq DESC NULLS LAST, sc.source_id
             LIMIT :limit
             """

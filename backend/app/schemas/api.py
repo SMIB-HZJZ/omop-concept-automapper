@@ -702,6 +702,9 @@ class AutomapRequest(BaseModel):
     pipeline: str | None = None
     limit: int | None = Field(default=None, ge=1)
     domain_mode: DomainMode = "prefer"
+    # Also re-run the terms waiting in Review: a new pick replaces theirs (dropped, not rejected,
+    # so calibration does not count it); a term the run finds nothing for keeps its pick
+    rerun_review: bool = False
 
     @field_validator("mode")
     @classmethod
