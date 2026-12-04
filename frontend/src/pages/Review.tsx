@@ -21,6 +21,7 @@ import { CalibrationPanel } from "./review/CalibrationPanel";
 import { ConfidenceMeter } from "./review/ConfidenceMeter";
 import { SuggestionDetail, type DetailPosition } from "./review/SuggestionDetail";
 import { ConceptLink } from "@/components/ConceptLink";
+import { MatchTypeBadge } from "@/components/MatchTypeBadge";
 import { Rationale } from "@/components/Rationale";
 import { methodLabel } from "@/lib/methods";
 
@@ -194,14 +195,12 @@ export function ReviewPage() {
       },
       {
         accessorKey: "confidence",
-        header: "Confidence",
-        size: 110,
+        header: "Confidence / match",
+        size: 120,
         cell: ({ row }) => (
           <div className="space-y-1">
             <ConfidenceMeter value={row.original.confidence} />
-            {row.original.match_type && row.original.match_type !== "exact" && (
-              <div className="text-xs text-amber-700 dark:text-amber-400">{row.original.match_type}</div>
-            )}
+            <MatchTypeBadge value={row.original.match_type} />
           </div>
         ),
       },

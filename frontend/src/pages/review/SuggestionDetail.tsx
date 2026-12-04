@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 
 import type { Suggestion } from "@/api/types";
 import { ConceptLink } from "@/components/ConceptLink";
+import { MatchTypeBadge } from "@/components/MatchTypeBadge";
 import { Rationale } from "@/components/Rationale";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -96,15 +97,7 @@ export function SuggestionDetail({
               ))}
               <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
                 <ConfidenceMeter value={s.confidence} />
-                {s.match_type && (
-                  <span
-                    className={
-                      s.match_type === "exact" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400"
-                    }
-                  >
-                    {s.match_type} match
-                  </span>
-                )}
+                <MatchTypeBadge value={s.match_type} />
               </div>
             </section>
 
