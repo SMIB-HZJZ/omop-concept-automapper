@@ -190,7 +190,8 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
             <Label htmlFor="filters-locked" className="grid gap-0.5 font-normal">
               <span className="font-medium">Lock these filters for mappers</span>
               <span className="text-muted-foreground text-xs">
-                Mappers search and use AI suggest within them and cannot change them; admins still can.
+                Mappers cannot change them: their search is limited to them (also with &ldquo;Preferred&rdquo;) and AI
+                suggest uses them. Admins still can. Not used with &ldquo;All&rdquo;.
               </span>
             </Label>
           </div>

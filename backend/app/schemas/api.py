@@ -198,6 +198,8 @@ class SourceVocabularyOut(BaseModel):
 
 VOCABULARY_NAME_MAX = 100
 VOCABULARY_DESCRIPTION_MAX = 500
+# OMOP domain_id and vocabulary_id are VARCHAR(20)
+TARGET_ID_MAX = 20
 
 
 def _clean_text(value: str | None) -> str | None:
@@ -272,7 +274,10 @@ class SourceVocabularyUpdate(BaseModel):
     def _clean_targets(cls, value: list[str] | None) -> list[str] | None:
         if value is None:
             return None
-        return list(dict.fromkeys(v.strip() for v in value if v.strip()))
+        cleaned = list(dict.fromkeys(v.strip() for v in value if v.strip()))
+        if any(len(v) > TARGET_ID_MAX for v in cleaned):
+            raise ValueError(f"Domain and vocabulary ids are at most {TARGET_ID_MAX} characters")
+        return cleaned
 
     @field_validator("source_language")
     @classmethod

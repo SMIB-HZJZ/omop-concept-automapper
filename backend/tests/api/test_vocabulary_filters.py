@@ -44,6 +44,8 @@ def test_filters_are_stored_and_only_admins_change_them(client, admin_headers, u
     ]
 
     assert client.patch(url, json={"domain_mode": "some"}, headers=admin_headers).status_code == 422
+    too_long = client.patch(url, json={"target_domains": ["x" * 21]}, headers=admin_headers)
+    assert too_long.status_code == 422
     assert (
         client.patch(url, json={"filters_locked": False}, headers=user_headers).status_code == 403
     )

@@ -272,10 +272,13 @@ function VocabularyMapping({
   // The panel's domain and vocabulary filters start from the vocabulary's (Auto-map settings) and
   // carry over from term to term. A change there replaces the user's own choice; locked, mappers
   // keep the vocabulary's
-  const filtersLocked = filters.locked && !isAdmin;
+  // With "All" there is nothing to lock: every domain and vocabulary is searched
+  const filtersLocked = filters.locked && filters.domainMode !== "all" && !isAdmin;
   const preset = searchFilters(filters);
   const presetKey = JSON.stringify(preset);
   const [own, setOwn] = useState<{ key: string; domains: string[]; vocabularies: string[] } | null>(null);
+  // Locking drops a user's own choice, so unlocking starts again from the vocabulary's
+  if (filtersLocked && own) setOwn(null);
   const search = own && own.key === presetKey && !filtersLocked ? own : preset;
   const setSearchFilters = (next: { domains: string[]; vocabularies: string[] }) => setOwn({ key: presetKey, ...next });
 

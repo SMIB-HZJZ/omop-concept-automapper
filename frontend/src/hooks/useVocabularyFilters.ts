@@ -15,10 +15,13 @@ export type VocabularyFilters = {
   locked: boolean;
 };
 
+// One empty list, so effects that depend on the filters do not rerun on every render
+const NONE: string[] = [];
+
 export function vocabularyFilters(v: SourceVocabulary | null | undefined): VocabularyFilters {
   return {
-    domains: v?.target_domains ?? [],
-    vocabularies: v?.target_vocabularies ?? [],
+    domains: v?.target_domains ?? NONE,
+    vocabularies: v?.target_vocabularies ?? NONE,
     domainMode: v?.domain_mode ?? "prefer",
     locked: v?.filters_locked ?? false,
   };
@@ -27,7 +30,7 @@ export function vocabularyFilters(v: SourceVocabulary | null | undefined): Vocab
 /** What the Map panel's search starts from: nothing with "All" (every domain is searched). */
 export function searchFilters(f: VocabularyFilters): { domains: string[]; vocabularies: string[] } {
   return f.domainMode === "all"
-    ? { domains: [], vocabularies: [] }
+    ? { domains: NONE, vocabularies: NONE }
     : { domains: f.domains, vocabularies: f.vocabularies };
 }
 
@@ -38,6 +41,8 @@ export function useSaveVocabularyFilters(vocabularyId: number) {
   const qc = useQueryClient();
   const mutation = useMutation({
     mutationKey: MUTATION_KEY,
+    // One after another: each change sends a whole list, so an earlier one must not land last
+    scope: { id: `vocabulary-filters-${vocabularyId}` },
     mutationFn: async (change: Partial<VocabularyFilters>) =>
       unwrap(
         await api.PATCH("/api/source-vocabularies/{vocabulary_id}", {

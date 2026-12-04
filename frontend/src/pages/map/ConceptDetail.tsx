@@ -694,6 +694,11 @@ export function ConceptDetail({
                       <Lock className="mt-px size-3 shrink-0" /> Domains and vocabularies are set for this vocabulary by
                       an admin; AI suggest uses them too.
                     </p>
+                  ) : domainMode === "all" ? (
+                    <p className="text-muted-foreground -mt-2 text-xs">
+                      These filters narrow the search only: AI suggest searches every domain and vocabulary (Auto-map
+                      setting &ldquo;All&rdquo;).
+                    </p>
                   ) : (
                     <p className="text-muted-foreground -mt-2 text-xs">
                       Domains and vocabularies start from this vocabulary&apos;s Auto-map settings; AI suggest uses them
