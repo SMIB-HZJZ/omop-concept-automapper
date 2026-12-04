@@ -29,7 +29,16 @@ def list_suggestions(
     sort: str = "confidence_desc",
     source_id: int | None = None,
 ) -> dict:
-    where = "sc.source_vocabulary_id = :v AND ms.status = :status"
+    # Waiting in Review and below the threshold follow the vocabulary's current threshold
+    if status == "pending":
+        where = f"sc.source_vocabulary_id = :v AND {mapping.in_review()}"
+    elif status == "below_threshold":
+        where = (
+            "sc.source_vocabulary_id = :v AND ms.status = 'below_threshold'"
+            f" AND NOT {mapping.in_review()}"
+        )
+    else:
+        where = "sc.source_vocabulary_id = :v AND ms.status = :status"
     params: dict = {"v": vocabulary_id, "status": status}
     if source_id is not None:
         where += " AND ms.source_id = :sid"
@@ -54,7 +63,9 @@ def list_suggestions(
                    ms.concept_id, c.concept_name, c.domain_id, c.vocabulary_id, c.concept_class_id,
                    c.concept_code, ms.confidence, ms.method, ms.pipeline, ms.rationale, ms.match_type,
                    ms.decision_path,
-                   ms.target_domains, ms.status, ms.created_at, ms.decided_at,
+                   ms.target_domains,
+                   CASE WHEN {mapping.in_review()} THEN 'pending' ELSE ms.status END AS status,
+                   ms.created_at, ms.decided_at,
                    u.username AS decided_by,
                    COALESCE((
                        SELECT json_agg(json_build_object(
@@ -82,6 +93,13 @@ def list_suggestions(
     }
 
 
+# Suggestions waiting in Review: pending, or below a threshold that was lowered since
+_WAITING_FROM = (
+    "FROM mapping_suggestion ms JOIN source_concepts sc ON sc.source_id = ms.source_id"
+    f" WHERE {mapping.in_review()}"
+)
+
+
 def _select_pending(
     session: Session,
     ids: list[int] | None,
@@ -89,15 +107,14 @@ def _select_pending(
     min_confidence: int | None,
     only_sources: list[int] | None = None,
 ) -> list[dict]:
-    """Pending suggestions, locked; with ``only_sources``, only those of these (locked) terms."""
+    """Suggestions waiting in Review, locked; with ``only_sources``, only those of these (locked)
+    terms."""
+    sql = f"SELECT ms.* {_WAITING_FROM}"
     if ids:
-        sql = "SELECT ms.* FROM mapping_suggestion ms WHERE ms.status = 'pending' AND ms.id = ANY(:ids)"
+        sql += " AND ms.id = ANY(:ids)"
         params: dict = {"ids": ids}
     elif vocabulary_id is not None:
-        sql = (
-            "SELECT ms.* FROM mapping_suggestion ms JOIN source_concepts sc ON sc.source_id = ms.source_id "
-            "WHERE ms.status = 'pending' AND sc.source_vocabulary_id = :v AND ms.confidence >= :minc"
-        )
+        sql += " AND sc.source_vocabulary_id = :v AND ms.confidence >= :minc"
         params = {"v": vocabulary_id, "minc": min_confidence or 0}
     else:
         return []
@@ -110,15 +127,13 @@ def _select_pending(
 def _pending_sources(
     session: Session, ids: list[int] | None, vocabulary_id: int | None, min_confidence: int | None
 ) -> list[int]:
-    """The terms of the pending suggestions _select_pending will take (read without locks)."""
+    """The terms of the waiting suggestions _select_pending will take (read without locks)."""
+    sql = f"SELECT ms.source_id {_WAITING_FROM}"
     if ids:
-        sql = "SELECT ms.source_id FROM mapping_suggestion ms WHERE ms.status = 'pending' AND ms.id = ANY(:ids)"
+        sql += " AND ms.id = ANY(:ids)"
         params: dict = {"ids": ids}
     elif vocabulary_id is not None:
-        sql = (
-            "SELECT ms.source_id FROM mapping_suggestion ms JOIN source_concepts sc ON sc.source_id = ms.source_id "
-            "WHERE ms.status = 'pending' AND sc.source_vocabulary_id = :v AND ms.confidence >= :minc"
-        )
+        sql += " AND sc.source_vocabulary_id = :v AND ms.confidence >= :minc"
         params = {"v": vocabulary_id, "minc": min_confidence or 0}
     else:
         return []

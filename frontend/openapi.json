@@ -3608,11 +3608,17 @@
             "default": []
           },
           "threshold": {
-            "type": "integer",
-            "maximum": 10.0,
-            "minimum": 1.0,
-            "title": "Threshold",
-            "default": 8
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
           },
           "drug_specific": {
             "type": "boolean",
@@ -6010,6 +6016,11 @@
             "type": "boolean",
             "title": "Filters Locked",
             "default": false
+          },
+          "confidence_threshold": {
+            "type": "integer",
+            "title": "Confidence Threshold",
+            "default": 8
           }
         },
         "type": "object",
@@ -6141,6 +6152,19 @@
               }
             ],
             "title": "Filters Locked"
+          },
+          "confidence_threshold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Threshold"
           }
         },
         "type": "object",
@@ -6219,11 +6243,17 @@
             "title": "Atc7 Codes"
           },
           "threshold": {
-            "type": "integer",
-            "maximum": 10.0,
-            "minimum": 1.0,
-            "title": "Threshold",
-            "default": 8
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
           },
           "pipeline": {
             "anyOf": [

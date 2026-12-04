@@ -194,6 +194,9 @@ class SourceVocabularyOut(BaseModel):
     target_vocabularies: list[str] = []
     domain_mode: DomainMode = "prefer"
     filters_locked: bool = False
+    # Auto-map and AI suggest accept picks from this confidence on; earlier picks under it that
+    # reach it wait in Review
+    confidence_threshold: int = DEFAULT_CONFIDENCE_THRESHOLD
 
 
 VOCABULARY_NAME_MAX = 100
@@ -268,6 +271,7 @@ class SourceVocabularyUpdate(BaseModel):
     target_vocabularies: list[str] | None = Field(default=None, max_length=100)
     domain_mode: DomainMode | None = None
     filters_locked: bool | None = None
+    confidence_threshold: int | None = Field(default=None, ge=1, le=10)
 
     @field_validator("target_domains", "target_vocabularies")
     @classmethod
@@ -682,7 +686,8 @@ class AutomapRequest(BaseModel):
     domains: list[str] = []
     # Target OMOP vocabularies (optional; empty: any), under the same domain_mode
     vocabularies: list[str] = Field(default=[], max_length=100)
-    threshold: int = Field(default=DEFAULT_CONFIDENCE_THRESHOLD, ge=1, le=10)
+    # None: the vocabulary's confidence threshold
+    threshold: int | None = Field(default=None, ge=1, le=10)
     drug_specific: bool = False
     mode: Literal["review", "commit"] = "review"
     pipeline: str | None = None
@@ -767,7 +772,8 @@ class SuggestRequest(BaseModel):
     vocabularies: list[str] = Field(default=[], max_length=100)
     drug_specific: bool | None = None
     atc7_codes: list[str] | None = None
-    threshold: int = Field(default=DEFAULT_CONFIDENCE_THRESHOLD, ge=1, le=10)
+    # None: the vocabulary's confidence threshold (always used for mappers)
+    threshold: int | None = Field(default=None, ge=1, le=10)
     pipeline: str | None = None
     domain_mode: DomainMode = "prefer"
 

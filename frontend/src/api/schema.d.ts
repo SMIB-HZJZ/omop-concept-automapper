@@ -1200,11 +1200,8 @@ export interface components {
              * @default []
              */
             vocabularies: string[];
-            /**
-             * Threshold
-             * @default 8
-             */
-            threshold: number;
+            /** Threshold */
+            threshold?: number | null;
             /**
              * Drug Specific
              * @default false
@@ -2052,6 +2049,11 @@ export interface components {
              * @default false
              */
             filters_locked: boolean;
+            /**
+             * Confidence Threshold
+             * @default 8
+             */
+            confidence_threshold: number;
         };
         /** SourceVocabularyUpdate */
         SourceVocabularyUpdate: {
@@ -2076,6 +2078,8 @@ export interface components {
             domain_mode?: ("restrict" | "prefer" | "all") | null;
             /** Filters Locked */
             filters_locked?: boolean | null;
+            /** Confidence Threshold */
+            confidence_threshold?: number | null;
         };
         /** SuggestProgress */
         SuggestProgress: {
@@ -2100,11 +2104,8 @@ export interface components {
             drug_specific?: boolean | null;
             /** Atc7 Codes */
             atc7_codes?: string[] | null;
-            /**
-             * Threshold
-             * @default 8
-             */
-            threshold: number;
+            /** Threshold */
+            threshold?: number | null;
             /** Pipeline */
             pipeline?: string | null;
             /**

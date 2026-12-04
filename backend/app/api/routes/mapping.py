@@ -47,6 +47,7 @@ from app.workflows.service import (
     initial_state,
     run_pipeline,
 )
+from app.workflows.state import DEFAULT_CONFIDENCE_THRESHOLD
 from app.workflows.steps import decision_path, step_label
 
 logger = logging.getLogger(__name__)
@@ -142,6 +143,8 @@ def automap(vocabulary_id: int, body: AutomapRequest, user: AdminUser, session: 
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     params = {"vocabulary_id": vocabulary_id, **body.model_dump()}
     params["pipeline"] = body.pipeline or default_pipeline(body.drug_specific)
+    if body.threshold is None:
+        params["threshold"] = vocab.confidence_threshold
     return start_task(session, "automap.run", run_automap, params, user)
 
 
@@ -190,6 +193,13 @@ def suggest_filters(
     return domains, vocabularies, mode
 
 
+def suggest_threshold(source: dict, body: SuggestRequest, is_admin: bool) -> int:
+    """The vocabulary's confidence threshold; an admin may ask for another one."""
+    if is_admin and body.threshold is not None:
+        return body.threshold
+    return source.get("confidence_threshold") or DEFAULT_CONFIDENCE_THRESHOLD
+
+
 @router.post("/source-concepts/{source_id}/suggest", response_model=SuggestResponse)
 async def suggest(
     source_id: int,
@@ -216,7 +226,7 @@ async def suggest(
         domains=domains,
         vocabularies=vocabularies,
         drug_specific=source["is_drug"] if body.drug_specific is None else body.drug_specific,
-        threshold=body.threshold,
+        threshold=suggest_threshold(source, body, user.role == "admin"),
         atc7_codes=atc7 or None,
         drug_structure=source.get("drug_structure"),
         domain_mode=domain_mode,

@@ -42,7 +42,7 @@ def list_source_vocabularies(session: Session) -> list[dict]:
             """
             SELECT v.id, v.name, v.description, v.is_drug, v.source_language, v.code_vocabularies,
                    v.created_at, v.locked, v.draft_note, v.target_domains, v.target_vocabularies,
-                   v.domain_mode, v.filters_locked,
+                   v.domain_mode, v.filters_locked, v.confidence_threshold,
                    (SELECT MAX(number) FROM mapping_release r WHERE r.vocabulary_id = v.id)
                        AS latest_release,
                    COUNT(sc.source_id) AS concept_count,
@@ -111,6 +111,22 @@ def delete_vocabulary(session: Session, vocabulary_id: int) -> int:
 # --------------------------------------------------------------------------- reads
 
 
+def in_review(ms: str = "ms", sc: str = "sc") -> str:
+    """SQL condition: the suggestion row ``ms`` (of the term ``sc``) waits in Review.
+
+    That is a pending pick, or a below-threshold pick whose confidence reaches the vocabulary's
+    current threshold (the threshold was lowered since the run) unless the term also has a pending
+    one. Lowering the threshold thus sends earlier picks to Review, raising it takes them back;
+    nothing is moved. A term has at most one pick of each kind, so at most one row matches."""
+    return (
+        f"({ms}.status = 'pending' OR ({ms}.status = 'below_threshold'"
+        f" AND {ms}.confidence >= (SELECT tv.confidence_threshold FROM source_vocabulary tv"
+        f" WHERE tv.id = {sc}.source_vocabulary_id)"
+        f" AND NOT EXISTS (SELECT 1 FROM mapping_suggestion tp"
+        f" WHERE tp.source_id = {ms}.source_id AND tp.status = 'pending')))"
+    )
+
+
 UNMAPPED_VIEWS = {
     # Default: what is left to do (flagged terms and terms waiting in Review are out of the way)
     "todo": "sc.flag IS NULL AND ms.id IS NULL",
@@ -140,12 +156,13 @@ def get_unmapped(
         params["q"] = _search_params(q)["q"]
     joins = (
         "FROM source_concepts sc"
-        " LEFT JOIN mapping_suggestion ms ON ms.source_id = sc.source_id AND ms.status = 'pending'"
+        f" LEFT JOIN mapping_suggestion ms ON ms.source_id = sc.source_id AND {in_review()}"
     )
-    # The latest auto-mapping pick that stayed under the threshold (not in the review queue)
+    # The latest auto-mapping pick that stays under the threshold (not in the review queue)
     low_join = (
         " LEFT JOIN mapping_suggestion low"
         " ON low.source_id = sc.source_id AND low.status = 'below_threshold'"
+        f" AND NOT {in_review('low')}"
         " LEFT JOIN concept lc ON lc.concept_id = low.concept_id"
     )
     total = session.execute(text(f"SELECT COUNT(*) {joins} WHERE {where}"), params).scalar_one()
@@ -237,7 +254,7 @@ def get_unmapped_concepts_for_automap(
 ) -> list[dict]:
     rows = session.execute(
         text(
-            """
+            f"""
             SELECT sc.source_id, sc.source_value, sc.source_concept_name, sc.freq, sc.drug_structure,
                    sc.source_description
             FROM source_concepts sc
@@ -245,7 +262,7 @@ def get_unmapped_concepts_for_automap(
               AND NOT EXISTS (SELECT 1 FROM source_standard_map m WHERE m.source_id = sc.source_id)
               AND NOT EXISTS (
                   SELECT 1 FROM mapping_suggestion ms
-                  WHERE ms.source_id = sc.source_id AND ms.status = 'pending'
+                  WHERE ms.source_id = sc.source_id AND {in_review()}
               )
             ORDER BY sc.freq DESC NULLS LAST, sc.source_id
             LIMIT :limit
@@ -266,7 +283,7 @@ def get_source_concept(session: Session, source_id: int) -> dict | None:
                    sc.source_description,
                    v.code_vocabularies, v.source_language, v.name AS vocabulary_name,
                    v.description AS vocabulary_description, v.target_domains,
-                   v.target_vocabularies, v.domain_mode, v.filters_locked
+                   v.target_vocabularies, v.domain_mode, v.filters_locked, v.confidence_threshold
             FROM source_concepts sc JOIN source_vocabulary v ON v.id = sc.source_vocabulary_id
             WHERE sc.source_id = :s
             """
@@ -421,9 +438,9 @@ def get_stats(session: Session, vocabulary_id: int) -> dict:
     ).mappings()
     pending = session.execute(
         text(
-            """
+            f"""
             SELECT COUNT(*) FROM mapping_suggestion ms JOIN source_concepts sc ON sc.source_id = ms.source_id
-            WHERE sc.source_vocabulary_id = :v AND ms.status = 'pending'
+            WHERE sc.source_vocabulary_id = :v AND {in_review()}
             """
         ),
         {"v": vocabulary_id},

@@ -1,0 +1,146 @@
+"""The confidence threshold belongs to the vocabulary, and the Review queue follows it: a pick that
+stayed under the threshold waits in Review once the threshold is lowered to its confidence, and
+goes back when it is raised again."""
+
+from app.api.routes import mapping as mapping_routes
+from tests.conftest import import_source_csv
+
+VID = 283
+URL = f"/api/source-vocabularies/{VID}"
+
+
+def _automap(client, headers, **body):
+    payload = {"domains": ["Drug", "Condition"], "drug_specific": True, **body}
+    resp = client.post(f"{URL}/automap", json=payload, headers=headers)
+    assert resp.status_code == 202, resp.text
+    return client.get(f"/api/tasks/{resp.json()['task_id']}", headers=headers).json()
+
+
+def _threshold(client, headers, value):
+    resp = client.patch(URL, json={"confidence_threshold": value}, headers=headers)
+    assert resp.status_code == 200, resp.text
+    return resp
+
+
+def _waiting(client, headers):
+    """(stats count, Review items, To do terms, In review terms, below-threshold items)."""
+    stats = client.get(f"{URL}/stats", headers=headers).json()["pending_suggestions"]
+    review = client.get(f"{URL}/suggestions", headers=headers).json()["items"]
+    below = client.get(
+        f"{URL}/suggestions", params={"status": "below_threshold"}, headers=headers
+    ).json()["items"]
+    todo = client.get(f"{URL}/unmapped", params={"view": "todo"}, headers=headers).json()["items"]
+    suggested = client.get(f"{URL}/unmapped", params={"view": "suggested"}, headers=headers).json()[
+        "items"
+    ]
+    return stats, review, todo, suggested, below
+
+
+def test_threshold_is_stored_on_the_vocabulary(client, admin_headers, user_headers):
+    client.post("/api/source-vocabularies", json={"id": 284, "name": "t"}, headers=admin_headers)
+    url = "/api/source-vocabularies/284"
+    vocab = next(
+        v
+        for v in client.get("/api/source-vocabularies", headers=user_headers).json()
+        if v["id"] == 284
+    )
+    assert vocab["confidence_threshold"] == 8
+    resp = client.patch(url, json={"confidence_threshold": 6}, headers=admin_headers)
+    assert resp.json()["confidence_threshold"] == 6
+    for bad in (0, 11):
+        assert (
+            client.patch(url, json={"confidence_threshold": bad}, headers=admin_headers).status_code
+            == 422
+        )
+    assert (
+        client.patch(url, json={"confidence_threshold": 7}, headers=user_headers).status_code == 403
+    )
+    client.delete(url, headers=admin_headers)
+
+
+def test_review_follows_the_threshold(
+    client, admin_headers, user_headers, embedded, fake_reranker, no_name_match
+):
+    import_source_csv(client, admin_headers, VID)
+    fake_reranker.overrides = {"headache": 5, "essential hypertension": None}
+    # Without a threshold in the request the run uses the vocabulary's (8)
+    result = _automap(client, admin_headers)["result"]
+    assert result["queued"] == 2 and result["below_threshold"] == 1
+
+    stats, review, todo, suggested, below = _waiting(client, user_headers)
+    assert stats == 2 and len(review) == 2 and len(suggested) == 2
+    assert [b["confidence"] for b in below] == [5]
+    headache = below[0]["source_id"]
+    assert headache in {t["source_id"] for t in todo}
+
+    # Lowered to its confidence: the headache pick waits in Review like the others
+    _threshold(client, admin_headers, 5)
+    stats, review, todo, suggested, below = _waiting(client, user_headers)
+    assert stats == 3 and below == []
+    item = next(r for r in review if r["source_id"] == headache)
+    assert item["status"] == "pending" and item["confidence"] == 5
+    assert headache not in {t["source_id"] for t in todo}
+    assert headache in {t["source_id"] for t in suggested}
+    # A new run leaves it alone (it waits in Review); only the term without a match is tried again
+    assert _automap(client, admin_headers)["result"]["processed"] == 1
+    assert _waiting(client, user_headers)[0] == 3
+
+    # Raised again: back under the threshold, nothing was moved
+    _threshold(client, admin_headers, 6)
+    stats, review, todo, suggested, below = _waiting(client, user_headers)
+    assert stats == 2 and [b["source_id"] for b in below] == [headache]
+    assert headache in {t["source_id"] for t in todo}
+
+    # Accepting it while it waits maps the term and records the decision for calibration
+    _threshold(client, admin_headers, 5)
+    resp = client.post("/api/suggestions/accept", json={"ids": [item["id"]]}, headers=user_headers)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["count"] == 1
+    stats, review, todo, suggested, below = _waiting(client, user_headers)
+    assert stats == 2 and below == []
+    accepted = client.get(
+        f"{URL}/suggestions", params={"status": "accepted"}, headers=user_headers
+    ).json()["items"]
+    assert [a["source_id"] for a in accepted] == [headache]
+
+    # Bulk reject by confidence takes only what waits at that level
+    resp = client.post(
+        "/api/suggestions/reject",
+        json={"vocabulary_id": VID, "min_confidence": 9},
+        headers=user_headers,
+    )
+    assert resp.json()["count"] == 2
+    assert _waiting(client, user_headers)[0] == 0
+    client.delete(URL, headers=admin_headers)
+
+
+def test_ai_suggest_uses_the_vocabulary_threshold(
+    client, admin_headers, user_headers, embedded, fake_reranker, no_name_match, monkeypatch
+):
+    import_source_csv(client, admin_headers, 285)
+    url = "/api/source-vocabularies/285"
+    client.patch(url, json={"confidence_threshold": 6}, headers=admin_headers)
+    seen: dict = {}
+    real = mapping_routes.initial_state
+
+    def spy(**kwargs):
+        seen.update(kwargs)
+        return real(**kwargs)
+
+    monkeypatch.setattr(mapping_routes, "initial_state", spy)
+    item = client.get(f"{url}/unmapped", headers=user_headers).json()["items"][0]
+
+    def threshold(headers, **body):
+        resp = client.post(
+            f"/api/source-concepts/{item['source_id']}/suggest",
+            json={"domains": ["Drug"], **body},
+            headers=headers,
+        )
+        assert resp.status_code == 200, resp.text
+        return seen["threshold"]
+
+    assert threshold(user_headers) == 6
+    assert threshold(user_headers, threshold=9) == 6  # a mapper cannot ask for another
+    assert threshold(admin_headers, threshold=9) == 9
+    assert threshold(admin_headers) == 6
+    client.delete(url, headers=admin_headers)

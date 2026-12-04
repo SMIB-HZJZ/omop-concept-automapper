@@ -84,6 +84,7 @@ _NOT_NULL = {
     "target_vocabularies",
     "domain_mode",
     "filters_locked",
+    "confidence_threshold",
 }
 
 
