@@ -47,7 +47,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
-import { useAutomapThreshold } from "@/hooks/useAutomapThreshold";
 import type { DomainMode } from "@/hooks/useDomainMode";
 import { useDebounce } from "@/hooks/useDebounce";
 import { isValidAtc7 } from "@/lib/atc7";
@@ -201,6 +200,8 @@ type Props = {
   filtersLocked: boolean;
   /** How AI suggest applies the domains and vocabularies (the vocabulary's setting) */
   domainMode: DomainMode;
+  /** The vocabulary's confidence threshold, which AI suggest uses */
+  threshold: number;
 };
 
 type MapBody = { source_id: number; concept_ids: number[]; match_type: MatchType; replace: boolean };
@@ -225,6 +226,7 @@ export function ConceptDetail({
   onFiltersChange,
   filtersLocked,
   domainMode,
+  threshold,
 }: Props) {
   const [name, setName] = useState(concept.source_concept_name);
   const [conceptClasses, setConceptClasses] = useState<string[]>([]);
@@ -249,7 +251,6 @@ export function ConceptDetail({
     setLastSize(selected.size);
     if (selected.size === 0) setMatchType("exact");
   }
-  const [threshold] = useAutomapThreshold();
   // Drugs: the structure as auto-mapping reads it (from the CSV, or the name read by the AI),
   // which the user can edit; its matches are listed first and it shapes the search below
   const [editedStructure, setEditedStructure] = useState<DrugStructure | null>(null);
@@ -395,7 +396,7 @@ export function ConceptDetail({
         domain_mode: domainMode,
         drug_specific: isDrug,
         atc7_codes: atc7Codes.length ? atc7Codes : null,
-        threshold,
+        // The server uses the vocabulary's threshold
         pipeline: pipeline === DEFAULT_PIPELINE ? null : pipeline,
       },
       { onSuccess: setSuggestion, onError: (err) => toast.error(errorMessage(err)) },
@@ -752,7 +753,7 @@ export function ConceptDetail({
                     />
                   </div>
                   <div className="text-muted-foreground text-xs">
-                    AI suggest uses the confidence threshold from Auto map settings ({threshold}).
+                    AI suggest uses this vocabulary&apos;s confidence threshold ({threshold}).
                   </div>
                   <div className="grid gap-1.5">
                     <Label htmlFor="suggest-pipeline">AI suggest pipeline</Label>

@@ -14,13 +14,12 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
-import { DEFAULT_THRESHOLD, useAutomapThreshold } from "@/hooks/useAutomapThreshold";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DOMAIN_MODES, type DomainMode } from "@/hooks/useDomainMode";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import { useSelectedVocabulary } from "@/hooks/useSelectedVocabulary";
 import { useStartTask } from "@/hooks/useStartTask";
-import { useSaveVocabularyFilters, vocabularyFilters } from "@/hooks/useVocabularyFilters";
+import { DEFAULT_THRESHOLD, useSaveVocabularyFilters, vocabularyFilters } from "@/hooks/useVocabularyFilters";
 import { facetOptions } from "@/lib/conceptFacets";
 import { useLatestTask } from "@/hooks/useTasks";
 import { AutomapDoneLine, AutomapResult } from "./AutomapResult";
@@ -47,7 +46,9 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
   const facets = useConceptFacets().data ?? [];
   // Vocabularies with standard concepts in the chosen domains (as the Search filters)
   const vocabularyOptions = facetOptions(facets, "vocabularies", { domains, vocabularies, conceptClasses: [] });
-  const [threshold, setThreshold] = useAutomapThreshold();
+  // Shown while the slider is dragged; saved on release (each save changes what waits in Review)
+  const [dragged, setDragged] = useState<number | null>(null);
+  const threshold = dragged ?? filters.threshold;
   // Drug mode comes from the vocabulary type (set on the vocabulary bar)
   const drugSpecific = isDrug;
   const [mode, setMode] = useState<"review" | "commit">("review");
@@ -81,7 +82,8 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
               domains: allDomains ? [] : domains,
               vocabularies: allDomains ? [] : vocabularies,
               domain_mode: domainMode,
-              threshold,
+              // The vocabulary's threshold
+              threshold: null,
               drug_specific: drugSpecific,
               mode,
               // The default pipeline for the vocabulary type (drug or general)
@@ -205,10 +207,16 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
               max={10}
               step={1}
               value={[threshold]}
-              onValueChange={(v) => setThreshold(v[0] ?? DEFAULT_THRESHOLD)}
+              onValueChange={(v) => setDragged(v[0] ?? DEFAULT_THRESHOLD)}
+              onValueCommit={(v) => {
+                setDragged(null);
+                saveFilters({ threshold: v[0] ?? DEFAULT_THRESHOLD });
+              }}
             />
             <p className="text-muted-foreground text-xs">
-              Minimum confidence score (1–10) required to auto-map a concept. AI suggest uses the same threshold.
+              Minimum confidence (1–10) to accept a pick, saved for this vocabulary; everyone&apos;s AI suggest uses it.
+              Review follows it: lowering it also sends earlier picks with that confidence to Review, raising it takes
+              them back.
             </p>
           </div>
           <DrugModeNote isDrug={drugSpecific} />

@@ -477,6 +477,7 @@ function VocabularyMapping({
                 onFiltersChange={setSearchFilters}
                 filtersLocked={filtersLocked}
                 domainMode={filters.domainMode}
+                threshold={filters.threshold}
               />
             ) : (
               <div className="flex h-full flex-col [&>*]:flex-1">

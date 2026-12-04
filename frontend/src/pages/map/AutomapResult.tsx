@@ -18,7 +18,8 @@ export function AutomapResult({ task }: { task: Task }) {
       </div>
       {(r.below_threshold ?? 0) > 0 && (
         <div className="text-muted-foreground text-xs">
-          Picks below the threshold are not queued for review; the term list shows each one with its confidence.
+          Picks below the threshold are not queued for review until the threshold is lowered to their confidence; the
+          term list shows each one with its confidence.
         </div>
       )}
       {(r.errors ?? 0) > 0 && (

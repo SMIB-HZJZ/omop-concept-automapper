@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { api, unwrap } from "@/api/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { useAutomapThreshold } from "@/hooks/useAutomapThreshold";
+import { useAuth } from "@/auth/useAuth";
+import { useSelectedVocabulary } from "@/hooks/useSelectedVocabulary";
+import { useSaveVocabularyFilters, vocabularyFilters } from "@/hooks/useVocabularyFilters";
 import { methodLabel } from "@/lib/methods";
 
 const percent = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
@@ -14,7 +16,10 @@ const percent = (x: number | null | undefined) => (x == null ? "—" : `${Math.r
  * mapping made by hand in Map, also under the threshold), and the threshold that keeps
  * at least 95% of auto-accepted mappings correct. */
 export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null }) {
-  const [threshold, setThreshold] = useAutomapThreshold();
+  const { isAdmin } = useAuth();
+  // The Review page's vocabulary (the same selection) and its threshold
+  const { threshold } = vocabularyFilters(useSelectedVocabulary().vocabulary);
+  const saveFilters = useSaveVocabularyFilters(vocabularyId ?? 0);
   const calibration = useQuery({
     queryKey: ["calibration", vocabularyId],
     queryFn: async () =>
@@ -45,15 +50,19 @@ export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null
               recommendation.
             </>
           )}{" "}
-          Current auto-map threshold: <b>{threshold}</b>.
-          {recommended && recommended !== threshold && (
+          This vocabulary&apos;s threshold: <b>{threshold}</b>.
+          {isAdmin && vocabularyId !== null && recommended && recommended !== threshold && (
             <Button
               size="sm"
               variant="link"
               className="h-auto px-1"
               onClick={() => {
-                setThreshold(recommended);
-                toast.success(`Auto-map threshold set to ${recommended}`);
+                saveFilters({ threshold: recommended });
+                toast.success(
+                  recommended < threshold
+                    ? `Threshold set to ${recommended}: earlier picks with that confidence now wait in Review`
+                    : `Threshold set to ${recommended}`,
+                );
               }}
             >
               use {recommended}

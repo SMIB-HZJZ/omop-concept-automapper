@@ -13,7 +13,12 @@ export type VocabularyFilters = {
   vocabularies: string[];
   domainMode: DomainMode;
   locked: boolean;
+  /** Confidence (1–10) from which auto-map and AI suggest accept a pick; Review follows it */
+  threshold: number;
 };
+
+/** The threshold of a vocabulary that has none yet (as the server's default). */
+export const DEFAULT_THRESHOLD = 8;
 
 // One empty list, so effects that depend on the filters do not rerun on every render
 const NONE: string[] = [];
@@ -24,6 +29,7 @@ export function vocabularyFilters(v: SourceVocabulary | null | undefined): Vocab
     vocabularies: v?.target_vocabularies ?? NONE,
     domainMode: v?.domain_mode ?? "prefer",
     locked: v?.filters_locked ?? false,
+    threshold: v?.confidence_threshold ?? DEFAULT_THRESHOLD,
   };
 }
 
@@ -52,6 +58,7 @@ export function useSaveVocabularyFilters(vocabularyId: number) {
             target_vocabularies: change.vocabularies,
             domain_mode: change.domainMode,
             filters_locked: change.locked,
+            confidence_threshold: change.threshold,
           },
         }),
       ),
@@ -67,13 +74,16 @@ export function useSaveVocabularyFilters(vocabularyId: number) {
                 target_vocabularies: change.vocabularies ?? v.target_vocabularies,
                 domain_mode: change.domainMode ?? v.domain_mode,
                 filters_locked: change.locked ?? v.filters_locked,
+                confidence_threshold: change.threshold ?? v.confidence_threshold,
               },
         ),
       );
     },
     onError: (err) => toast.error(`Filters not saved: ${errorMessage(err)}`),
     // Refetch once the last of several quick changes is done, so an earlier answer does not undo a later one
-    onSettled: () => {
+    onSettled: (_data, _error, change) => {
+      // What waits in Review follows the threshold: its lists and counts change with it
+      if (change.threshold !== undefined) void qc.invalidateQueries({ queryKey: keys.vocab(vocabularyId) });
       if (qc.isMutating({ mutationKey: MUTATION_KEY }) <= 1)
         void qc.invalidateQueries({ queryKey: keys.sourceVocabularies });
     },
