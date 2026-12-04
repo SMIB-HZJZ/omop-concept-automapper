@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DataTable } from "@/components/DataTable";
 import { VocabularySelector } from "@/components/VocabularySelector";
 import { useSelectedVocabulary } from "@/hooks/useSelectedVocabulary";
+import { vocabularyFilters } from "@/hooks/useVocabularyFilters";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -38,6 +39,8 @@ const LEVELS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 export function ReviewPage() {
   const selection = useSelectedVocabulary();
+  // Confidence colours are read against the vocabulary's threshold
+  const { threshold } = vocabularyFilters(selection.vocabulary);
   const vocabularyId = selection.vocabularyId;
   const [status, setStatus] = useState<Status>("pending");
   const [minConfidence, setMinConfidence] = useState<number | undefined>(undefined);
@@ -199,7 +202,7 @@ export function ReviewPage() {
         size: 120,
         cell: ({ row }) => (
           <div className="space-y-1">
-            <ConfidenceMeter value={row.original.confidence} />
+            <ConfidenceMeter value={row.original.confidence} threshold={threshold} />
             <MatchTypeBadge value={row.original.match_type} />
           </div>
         ),
@@ -292,7 +295,7 @@ export function ReviewPage() {
       );
     }
     return cols;
-  }, [pending, locked]);
+  }, [pending, locked, threshold]);
 
   return (
     <div className="space-y-6">
@@ -464,6 +467,7 @@ export function ReviewPage() {
                 onDecide={(kind, id) => decide(kind, { ids: [id] })}
                 busy={busy}
                 pending={pending}
+                threshold={threshold}
               />
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{data?.total.toLocaleString() ?? 0} suggestions</span>

@@ -36,6 +36,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/utils";
+import { BAND_BADGE, confidenceBand } from "@/lib/confidence";
 import type { UnmappedItem } from "@/api/types";
 import { DataTable } from "@/components/DataTable";
 import { EmptyState, ErrorAlert, PageHeader } from "@/components/common";
@@ -55,8 +56,9 @@ import { TeamStatus } from "./map/Team";
 import { UserAvatar } from "@/components/UserAvatar";
 import { defaultSearchRequest } from "./map/searchRequest";
 
-/** Columns of the term list; ``othersOn`` maps a source term to colleagues who have it open. */
-const unmappedColumns = (othersOn: Map<number, string[]>): ColumnDef<UnmappedItem, unknown>[] => [
+/** Columns of the term list; ``othersOn`` maps a source term to colleagues who have it open, and
+ * ``threshold`` (the vocabulary's) colours the AI picks' confidence. */
+const unmappedColumns = (othersOn: Map<number, string[]>, threshold: number): ColumnDef<UnmappedItem, unknown>[] => [
   {
     id: "term",
     header: "Source term",
@@ -133,19 +135,20 @@ const unmappedColumns = (othersOn: Map<number, string[]>): ColumnDef<UnmappedIte
         </Badge>
       ) : row.original.suggestion_concept_id ? (
         <Badge
-          variant="secondary"
-          className="gap-1"
-          title={`An AI suggestion (confidence ${row.original.suggestion_confidence}) is waiting`}
+          variant="outline"
+          className={cn("gap-1", BAND_BADGE[confidenceBand(row.original.suggestion_confidence ?? 0, threshold)])}
+          title={`An AI suggestion (confidence ${row.original.suggestion_confidence}, threshold ${threshold}) is waiting in Review`}
         >
           <Sparkles className="size-3" /> {row.original.suggestion_confidence}
         </Badge>
       ) : row.original.low_concept_id ? (
         <Badge
           variant="outline"
-          className="border-warning/25 bg-warning/5 text-warning/75 gap-1"
+          // Dashed: a hint, not waiting in Review
+          className={cn("gap-1 border-dashed", BAND_BADGE[confidenceBand(row.original.low_confidence ?? 0, threshold)])}
           title={`Last auto-mapping picked "${row.original.low_concept_name}"${
             row.original.low_extra_count ? ` (+ ${row.original.low_extra_count} more)` : ""
-          } with confidence ${row.original.low_confidence}, below the threshold, so it was not queued for review`}
+          } with confidence ${row.original.low_confidence}, below the threshold (${threshold}), so it is not in Review`}
         >
           <Sparkles className="size-3 opacity-70" /> {row.original.low_confidence}
         </Badge>
@@ -388,7 +391,7 @@ function VocabularyMapping({
     return by;
   }, [others]);
   const onlineOthers = useMemo(() => [...new Set(others.map((p) => p.username))], [others]);
-  const columns = useMemo(() => unmappedColumns(othersOn), [othersOn]);
+  const columns = useMemo(() => unmappedColumns(othersOn, filters.threshold), [othersOn, filters.threshold]);
   useEffect(() => () => void leaveVocabulary(vocabularyId).catch(() => {}), [vocabularyId]);
 
   return (

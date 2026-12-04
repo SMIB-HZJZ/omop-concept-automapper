@@ -23,6 +23,7 @@ export function SuggestionDetail({
   onDecide,
   busy,
   pending,
+  threshold,
 }: {
   items: Suggestion[];
   position: DetailPosition | null;
@@ -31,6 +32,8 @@ export function SuggestionDetail({
   onDecide: (kind: "accept" | "reject", id: number) => void;
   busy: boolean;
   pending: boolean;
+  /** The vocabulary's confidence threshold, for the meter's colour */
+  threshold: number;
 }) {
   // A decided suggestion leaves the list; the one that took its place is shown
   const found = position ? items.findIndex((s) => s.id === position.id) : -1;
@@ -96,7 +99,7 @@ export function SuggestionDetail({
                 </div>
               ))}
               <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-                <ConfidenceMeter value={s.confidence} />
+                <ConfidenceMeter value={s.confidence} threshold={threshold} />
                 <MatchTypeBadge value={s.match_type} />
               </div>
             </section>
