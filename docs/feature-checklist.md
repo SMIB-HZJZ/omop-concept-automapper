@@ -26,7 +26,7 @@ Verified on 2026-10-07 against the full `docker compose up` stack (PostgreSQL 18
 | F13 | Mapping progress metrics + bar, all-mapped state | Map · `GET …/stats` | test, UI (desktop and mobile) |
 | F14 | Audit trail: per-method stats + last 10 | Map › audit trail | test (audit stats/recent), UI |
 | F15 | Pagination 25/50/100, page X of Y | Map | test (unmapped paging), UI |
-| F16 | Auto-map all (domains, threshold, drug toggle) | Map › Auto map settings · Celery `automap.run` (review/commit modes, concurrency, cancel) | test_automap_review_mode…, test_automap_commit_mode, test_cooperative_cancel, e2e |
+| F16 | Auto-map all (per-vocabulary filters, accept from / review from, drug toggle) | Map › Auto map settings · Celery `automap.run` (always to Review, concurrency, cancel) | test_automap_review_mode…, test_automap_never_maps_without_review, test_vocabulary_threshold, test_vocabulary_filters, test_cooperative_cancel, e2e |
 | F17 | Unmapped table, freq-ordered, single select | Map | UI |
 | F18 | Concept detail: editable name, filters (domains kept, vocabulary, ATC7 auto/manual + validation, max results), auto-search, search method | Map › ConceptDetail (400 ms debounce) | UI |
 | F19 | Results multi-select + manual concept IDs with "not found" | Map · `GET /concepts?ids=` | test_concept_lookup, UI |
@@ -93,7 +93,7 @@ Changes after the code review. Backend: `pytest` 100 passed (`docker compose -f 
 | Embeddings | Cancel/error still rebuilds the DiskANN index; per-batch staging table (no stale vector size); `DISKANN_MAINTENANCE_WORK_MEM`; retries only on transient errors; status cached 30 s | test_cancelled_embedding_still_builds_the_index, test_bulk_upsert_handles_different_vector_sizes_on_one_connection, test_embedder_retries_only_transient_errors |
 | LLM | One async client per event loop, closed at the end of each auto-map task | test_async_client_is_per_event_loop; two consecutive auto-map runs in the live dev worker |
 | Import | Vocabulary import no longer locks readers: concept upsert keeps its indexes and writes only changed rows; relationship/ancestor tables are built as shadow tables and swapped in | test_vocabulary_reimport_swaps_tables_and_keeps_indexes, test_reimport_upserts_concepts |
-| Mapping | Auto-map (commit mode) never overwrites a mapping made meanwhile; suggestions are not queued for mapped concepts; `GET …/mapped` paginated with search; CSV streamed; uploads stop at 500 MB while streaming | test_source_import_and_mapping_flow |
+| Mapping | Auto-map never maps; it does not replace a pick waiting in Review, and suggestions are not queued for mapped concepts; `GET …/mapped` paginated with search; CSV streamed; uploads stop at 500 MB while streaming | test_source_import_and_mapping_flow |
 | Auth | Lockout per username across IPs; uvicorn trusts `X-Forwarded-For` only from `FORWARDED_ALLOW_IPS`; sessions revoked on password/role/status change (`token_version`, migration 0004); constant-time unknown-user path; prod refuses default DB/LiteLLM secrets and short JWT secrets; secure cookie by default in prod | test_auth.py |
 | Schema | Alembic autogenerate disabled (SQL migrations are the schema); model columns checked against the migrated DB | test_schema.py |
 

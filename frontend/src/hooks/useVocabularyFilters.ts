@@ -13,8 +13,8 @@ export type VocabularyFilters = {
   vocabularies: string[];
   domainMode: DomainMode;
   locked: boolean;
-  /** "Accept from": confidence (1–10) from which auto-map accepts a pick (and AI suggest calls it
-   * accepted); commit mode maps from it */
+  /** "Accept from": confidence (1–10) from which auto-map accepts a pick (under it, it tries
+   * harder) and AI suggest calls it accepted */
   threshold: number;
   /** "Review from": picks under the threshold still wait in Review from this confidence on */
   reviewFrom: number;

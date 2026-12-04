@@ -1210,9 +1210,8 @@ export interface components {
             /**
              * Mode
              * @default review
-             * @enum {string}
              */
-            mode: "review" | "commit";
+            mode: string;
             /** Pipeline */
             pipeline?: string | null;
             /** Limit */

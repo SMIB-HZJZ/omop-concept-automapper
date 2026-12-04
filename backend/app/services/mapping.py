@@ -577,14 +577,12 @@ def map_concepts(
     task_id: str | None = None,
     rationale: str | None = None,
     commit: bool = True,
-    only_if_unmapped: bool = False,
     match_type: str | None = None,
     decide_suggestions: bool = False,
 ) -> bool:
     """Replace the mappings of one source concept and write one audit row per concept.
 
-    With ``only_if_unmapped`` (auto-map in commit mode) nothing is written when the concept was
-    mapped in the meantime, e.g. by hand while a long run was going. Returns whether it wrote.
+    Returns whether it wrote.
 
     With ``decide_suggestions`` (a mapping made by hand) the AI picks for the term are kept as
     decisions for threshold calibration instead of being dropped: see ``_decide_suggestions``.
@@ -593,14 +591,6 @@ def map_concepts(
     # Serialise writers of the same source concept (manual mapping vs. a running auto-map); a
     # no-op when the caller already holds the locks
     lock_terms(session, [source_id])
-    if (
-        only_if_unmapped
-        and session.execute(
-            text("SELECT EXISTS (SELECT 1 FROM source_standard_map WHERE source_id = :s)"),
-            {"s": source_id},
-        ).scalar_one()
-    ):
-        return False
     session.execute(text("DELETE FROM source_standard_map WHERE source_id = :s"), {"s": source_id})
     if decide_suggestions:
         _decide_suggestions(session, source_id, concept_ids, user_id)

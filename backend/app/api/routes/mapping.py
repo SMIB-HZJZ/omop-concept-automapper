@@ -141,7 +141,7 @@ def automap(vocabulary_id: int, body: AutomapRequest, user: AdminUser, session: 
         get_pipeline(body.pipeline)
     except PipelineError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    params = {"vocabulary_id": vocabulary_id, **body.model_dump()}
+    params = {"vocabulary_id": vocabulary_id, **body.model_dump(exclude={"mode"})}
     params["pipeline"] = body.pipeline or default_pipeline(body.drug_specific)
     if body.threshold is None:
         params["threshold"] = vocab.confidence_threshold

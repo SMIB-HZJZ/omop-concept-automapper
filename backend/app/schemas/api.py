@@ -197,8 +197,8 @@ class SourceVocabularyOut(BaseModel):
     target_vocabularies: list[str] = []
     domain_mode: DomainMode = "prefer"
     filters_locked: bool = False
-    # "Accept from": auto-map accepts picks from this confidence on (queued, or mapped in commit
-    # mode) and AI suggest judges by it
+    # "Accept from": auto-map accepts picks from this confidence on (queued for Review; under it
+    # the pipeline first tries harder) and AI suggest judges by it
     confidence_threshold: int = DEFAULT_CONFIDENCE_THRESHOLD
     # "Review from": picks under the threshold wait in Review from this confidence on
     review_from: int = DEFAULT_REVIEW_FROM
@@ -697,10 +697,21 @@ class AutomapRequest(BaseModel):
     # "review from" on
     threshold: int | None = Field(default=None, ge=1, le=10)
     drug_specific: bool = False
-    mode: Literal["review", "commit"] = "review"
+    # Only "review": commit mode (mapping accepted picks without review) was removed
+    mode: str = "review"
     pipeline: str | None = None
     limit: int | None = Field(default=None, ge=1)
     domain_mode: DomainMode = "prefer"
+
+    @field_validator("mode")
+    @classmethod
+    def _review_only(cls, value: str) -> str:
+        if value != "review":
+            raise ValueError(
+                "Auto-map always queues its picks for Review (commit mode was removed); "
+                "accept them there, e.g. with Accept all from a confidence"
+            )
+        return value
 
     @model_validator(mode="after")
     def _ignored_with_all(self):

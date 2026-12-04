@@ -105,11 +105,12 @@ def test_cooperative_cancel(
     monkeypatch.setattr(get_settings(), "automap_concurrency", 1)
     resp = client.post(
         "/api/source-vocabularies/30/automap",
-        json={"domains": ["Drug", "Condition"], "mode": "commit"},
+        json={"domains": ["Drug", "Condition"]},
         headers=admin_headers,
     )
     task = client.get(f"/api/tasks/{resp.json()['task_id']}", headers=admin_headers).json()
     assert task["status"] == "CANCELLED"
     assert "Cancelled after" in task["message"]
     stats = client.get("/api/source-vocabularies/30/stats", headers=user_headers).json()
-    assert 0 < stats["mapped"] - 2 < 4
+    # What was decided before the cancel stays: queued for Review (nothing is mapped by a run)
+    assert stats["mapped"] == 2 and 0 < stats["pending_suggestions"] < 4

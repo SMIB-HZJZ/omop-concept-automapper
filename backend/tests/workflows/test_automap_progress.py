@@ -38,7 +38,6 @@ async def test_progress_line_shows_current_steps(monkeypatch):
         domains=["Drug"],
         threshold=8,
         drug_specific=False,
-        mode="review",
         pipeline="automap",
         progress=progress,
         task_id=None,

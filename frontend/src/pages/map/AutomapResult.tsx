@@ -13,8 +13,10 @@ export function AutomapResult({ task }: { task: Task }) {
   return (
     <div className="space-y-1 text-sm">
       <div>
-        Processed {n(r.processed)} of {n(r.total_concepts)} concepts · mapped {n(r.mapped)} · queued for review{" "}
-        {n(r.queued)} · below threshold {n(r.below_threshold)} · skipped {n(r.skipped)} · errors {n(r.errors)}
+        Processed {n(r.processed)} of {n(r.total_concepts)} concepts
+        {/* Runs from before commit mode was removed may have mapped terms */}
+        {(r.mapped ?? 0) > 0 && <> · mapped {n(r.mapped)}</>} · queued for review {n(r.queued)} · below threshold{" "}
+        {n(r.below_threshold)} · skipped {n(r.skipped)} · errors {n(r.errors)}
       </div>
       {(r.below_threshold ?? 0) > 0 && (
         <div className="text-muted-foreground text-xs">
@@ -56,7 +58,7 @@ export function AutomapDoneLine({ task, onDismiss }: { task: Task; onDismiss: ()
       <span className="text-muted-foreground text-xs">{formatDate(task.finished_at)}</span>
       {r && (
         <span>
-          {n(r.processed)} terms · {n(r.mapped)} mapped · <b>{n(r.queued)}</b> to review
+          {n(r.processed)} terms{(r.mapped ?? 0) > 0 && <> · {n(r.mapped)} mapped</>} · <b>{n(r.queued)}</b> to review
           {(r.below_threshold ?? 0) > 0 && (
             <span title="Their pick and confidence are shown in the term list">
               {" "}

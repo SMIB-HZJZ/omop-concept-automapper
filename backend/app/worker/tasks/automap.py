@@ -1,8 +1,9 @@
 """Auto-mapping of a whole source vocabulary through a workflow pipeline.
 
 Concepts are processed concurrently (AUTOMAP_CONCURRENCY). The pipeline only decides; this task
-persists accepted results either as pending suggestions (review mode) or directly as mappings
-(commit mode, the Streamlit app's behaviour).
+stores accepted results as pending suggestions for Review and the others as below-threshold
+picks. Nothing is mapped without a person: the former commit mode, which mapped accepted picks
+directly, was removed (Review's "Accept all ≥ N" does the same with someone's decision).
 """
 
 import asyncio
@@ -26,7 +27,7 @@ from app.workflows.builder import get_pipeline
 from app.workflows.context import NodeContext
 from app.workflows.service import build_context, default_pipeline, initial_state, run_pipeline
 from app.workflows.state import DEFAULT_CONFIDENCE_THRESHOLD
-from app.workflows.steps import PART2_METHODS, decision_path, step_label
+from app.workflows.steps import decision_path, step_label
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +52,6 @@ _DROP_BELOW_THRESHOLD_SQL = text(
 def persist_outcome(
     state: dict,
     *,
-    mode: str,
     pipeline: str,
     domains: list[str],
     task_id: str | None,
@@ -116,26 +116,6 @@ def persist_outcome(
             ),
             {"s": state["source_id"]},
         )
-        # Picks made for unsure terms (rewritten search, agent, final decision) always go to
-        # Review: a confidence reached after several failed attempts is not yet known to be as
-        # reliable as a first pick's
-        if mode == "commit" and method not in PART2_METHODS:
-            written = mapping.map_concepts(
-                session,
-                state["source_id"],
-                concept_ids,
-                method=method,
-                user_id=user_id,
-                confidence=state.get("confidence"),
-                target_domains=domains,
-                pipeline=pipeline,
-                task_id=task_id,
-                rationale=state.get("rationale"),
-                match_type=state.get("match_type"),
-                commit=False,
-                only_if_unmapped=True,
-            )
-            return "mapped" if written else "skipped"
         # Not when the concept was mapped (e.g. by hand) while this run was going
         inserted = session.execute(
             text(
@@ -167,7 +147,6 @@ async def automap_concepts(
     domains: list[str],
     threshold: int,
     drug_specific: bool,
-    mode: str,
     pipeline: str,
     progress: ProgressReporter | None,
     task_id: str | None,
@@ -256,7 +235,6 @@ async def automap_concepts(
                 result = await asyncio.to_thread(
                     persist_outcome,
                     state,
-                    mode=mode,
                     pipeline=pipeline,
                     domains=domains,
                     task_id=task_id,
@@ -277,9 +255,7 @@ async def automap_concepts(
 
     def status_line() -> str:
         line = (
-            f"{counts['processed']:,}/{total:,} processed · "
-            f"{counts['mapped'] + counts['queued']:,} "
-            f"{'mapped' if mode == 'commit' else 'queued for review'}"
+            f"{counts['processed']:,}/{total:,} processed · {counts['queued']:,} queued for review"
         )
         steps = Counter(current.values())
         if steps:
@@ -310,6 +286,8 @@ def run_automap(
     domains: list[str],
     threshold: int = DEFAULT_CONFIDENCE_THRESHOLD,
     drug_specific: bool = False,
+    # Ignored: commit mode was removed; accepted so that runs queued before the upgrade still start
+    # (they queue for Review)
     mode: str = "review",
     pipeline: str | None = None,
     limit: int | None = None,
@@ -350,7 +328,6 @@ def run_automap(
                 domains=domains,
                 threshold=threshold,
                 drug_specific=drug_specific,
-                mode=mode,
                 pipeline=pipeline,
                 progress=self.progress,
                 task_id=self.request.id,
@@ -371,7 +348,7 @@ def run_automap(
     summary = {
         "vocabulary_id": vocabulary_id,
         "total_concepts": len(concepts),
-        "mode": mode,
+        "mode": "review",
         "pipeline": pipeline,
         "mapping_method": "auto_drug" if drug_specific else "auto_standard",
         "confidence_threshold": threshold,

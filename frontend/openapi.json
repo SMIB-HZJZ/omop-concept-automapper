@@ -3627,10 +3627,6 @@
           },
           "mode": {
             "type": "string",
-            "enum": [
-              "review",
-              "commit"
-            ],
             "title": "Mode",
             "default": "review"
           },

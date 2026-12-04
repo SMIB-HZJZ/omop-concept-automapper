@@ -60,7 +60,6 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
   const reviewFrom = Math.min(draggedReview ?? filters.reviewFrom, threshold);
   // Drug mode comes from the vocabulary type (set on the vocabulary bar)
   const drugSpecific = isDrug;
-  const [mode, setMode] = useState<"review" | "commit">("review");
   const [limit, setLimit] = useState("");
   const [open, setOpen] = useState(false);
   // A released vocabulary is locked until an admin starts the next release
@@ -94,7 +93,8 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
               // The vocabulary's threshold
               threshold: null,
               drug_specific: drugSpecific,
-              mode,
+              // The only mode: every pick goes to Review
+              mode: "review",
               // The default pipeline for the vocabulary type (drug or general)
               pipeline: null,
               limit: limit ? Number(limit) : null,
@@ -223,8 +223,8 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
               }}
             />
             <p className="text-muted-foreground text-xs">
-              Confidence (1–10) from which a pick counts as accepted: queued for Review, or mapped in commit mode. Under
-              it, the AI first tries harder (rewritten search, agent). Everyone&apos;s AI suggest judges by it.
+              Confidence (1–10) from which the AI counts a pick as accepted; under it, it first tries harder (rewritten
+              search, agent). Everyone&apos;s AI suggest judges by it, and Review marks it on the bar.
             </p>
           </div>
           <div className="grid gap-2">
@@ -249,23 +249,9 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
             </p>
           </div>
           <DrugModeNote isDrug={drugSpecific} />
-          <div className="grid gap-1.5">
-            <Label id="automap-mode-label">Mode</Label>
-            <RadioGroup
-              aria-labelledby="automap-mode-label"
-              value={mode}
-              onValueChange={(v) => setMode(v as "review" | "commit")}
-            >
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="review" id="mode-review" />
-                <Label htmlFor="mode-review">Review queue (recommended)</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="commit" id="mode-commit" />
-                <Label htmlFor="mode-commit">Commit directly</Label>
-              </div>
-            </RadioGroup>
-          </div>
+          <p className="text-muted-foreground text-xs">
+            Every pick goes to Review; nothing is mapped until someone accepts it there.
+          </p>
           <div className="grid gap-1.5">
             <Label htmlFor="automap-limit">Limit (for a trial run)</Label>
             <Input

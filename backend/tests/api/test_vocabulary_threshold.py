@@ -101,14 +101,13 @@ def test_review_follows_the_threshold(
 
     # A run that selected the term before the threshold was lowered does not touch the pick a
     # reviewer may have open: neither replaced by a new below-threshold pick nor by a queued one
-    # (a new below-threshold pick, a queued or committed one, or no pick at all)
+    # (a new below-threshold pick, a queued one, or no pick at all)
     cases = [
-        (4, "rejected", "review"),
-        (9, "accepted", "review"),
-        (9, "accepted", "commit"),
-        (None, "no_match", "review"),
+        (4, "rejected"),
+        (9, "accepted"),
+        (None, "no_match"),
     ]
-    for confidence, outcome, mode in cases:
+    for confidence, outcome in cases:
         stored = persist_outcome(
             {
                 "source_id": headache,
@@ -116,7 +115,6 @@ def test_review_follows_the_threshold(
                 "confidence": confidence,
                 "outcome": outcome,
             },
-            mode=mode,
             pipeline="automap",
             domains=[],
             task_id=None,

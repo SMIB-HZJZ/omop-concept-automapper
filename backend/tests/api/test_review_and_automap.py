@@ -150,17 +150,18 @@ def test_automap_keeps_the_latest_pick_below_the_threshold(
     assert item["low_concept_id"] is None and item["suggestion_id"] is not None
 
 
-def test_automap_commit_mode(
-    client, admin_headers, user_headers, embedded, fake_reranker, no_name_match
-):
+def test_automap_never_maps_without_review(client, admin_headers, user_headers, embedded):
+    """Commit mode was removed: a request for it is refused with a reason, nothing runs."""
     import_source_csv(client, admin_headers, 22)
-    task = _run(client, admin_headers, 22, mode="commit", threshold=8)
-    assert task["result"]["mapped"] == 4
+    resp = client.post(
+        "/api/source-vocabularies/22/automap",
+        json={"domains": ["Drug"], "mode": "commit"},
+        headers=admin_headers,
+    )
+    assert resp.status_code == 422
+    assert "always queues its picks for Review" in resp.text
     stats = client.get("/api/source-vocabularies/22/stats", headers=user_headers).json()
-    assert stats["unmapped"] == 0
-    recent = client.get("/api/source-vocabularies/22/audit/recent", headers=user_headers).json()
-    assert {r["mapping_method"] for r in recent} == {"auto_standard"}
-    assert all(r["pipeline"] == "automap" for r in recent)
+    assert stats["mapped"] == 2  # the two pre-mapped terms of the CSV, nothing else
 
 
 def test_ai_suggest_single_concept(
@@ -223,9 +224,7 @@ def test_workflow_catalog(client, user_headers):
     }
 
 
-def test_commit_mode_sends_unsure_term_picks_to_review(
-    client, admin_headers, user_headers, embedded
-):
+def test_unsure_term_picks_keep_their_decision_path(client, admin_headers, user_headers, embedded):
     from app.worker.tasks.automap import persist_outcome
 
     import_source_csv(client, admin_headers, 25)
@@ -247,14 +246,14 @@ def test_commit_mode_sends_unsure_term_picks_to_review(
         }
 
     kwargs = {
-        "mode": "commit",
         "pipeline": "automap",
         "domains": [],
         "task_id": None,
         "user_id": None,
     }
     assert persist_outcome(state(items[0], "auto_final"), **kwargs) == "queued"
-    assert persist_outcome(state(items[1], "auto_standard"), **kwargs) == "mapped"
+    assert persist_outcome(state(items[1], "auto_standard"), **kwargs) == "queued"
     queued = client.get("/api/source-vocabularies/25/suggestions", headers=user_headers).json()
-    assert [s["decision_path"] for s in queued["items"]] == ["AI pick 5 → final decision 9"]
-    assert queued["items"][0]["method"] == "auto_final"
+    by_method = {s["method"]: s["decision_path"] for s in queued["items"]}
+    assert by_method["auto_final"] == "AI pick 5 → final decision 9"
+    assert set(by_method) == {"auto_final", "auto_standard"}
