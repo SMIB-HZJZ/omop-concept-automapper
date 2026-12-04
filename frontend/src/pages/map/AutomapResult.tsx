@@ -15,8 +15,8 @@ export function AutomapResult({ task }: { task: Task }) {
       <div>
         Processed {n(r.processed)} of {n(r.total_concepts)} concepts
         {/* Runs from before commit mode was removed may have mapped terms */}
-        {(r.mapped ?? 0) > 0 && <> · mapped {n(r.mapped)}</>} · queued for review {n(r.queued)} · below threshold{" "}
-        {n(r.below_threshold)} · skipped {n(r.skipped)} · errors {n(r.errors)}
+        {(r.mapped ?? 0) > 0 && <> · mapped {n(r.mapped)}</>} · queued for review {n(r.queued)} · below &ldquo;accept
+        from&rdquo; {n(r.below_threshold)} · skipped {n(r.skipped)} · errors {n(r.errors)}
       </div>
       {(r.below_threshold ?? 0) > 0 && (
         <div className="text-muted-foreground text-xs">

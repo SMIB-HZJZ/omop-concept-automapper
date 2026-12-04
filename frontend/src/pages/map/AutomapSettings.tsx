@@ -231,18 +231,21 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
             <Label>
               Review from: <span className="tabular-nums">{reviewFrom}</span>
             </Label>
-            <Slider
-              thumbLabel="Review from"
-              min={1}
-              max={threshold}
-              step={1}
-              value={[reviewFrom]}
-              onValueChange={(v) => setDraggedReview(v[0] ?? DEFAULT_REVIEW_FROM)}
-              onValueCommit={(v) => {
-                setDraggedReview(null);
-                saveFilters({ reviewFrom: v[0] ?? DEFAULT_REVIEW_FROM });
-              }}
-            />
+            {/* With "accept from" 1 there is nothing to choose (and a 1–1 slider cannot be drawn) */}
+            {threshold > 1 && (
+              <Slider
+                thumbLabel="Review from"
+                min={1}
+                max={threshold}
+                step={1}
+                value={[reviewFrom]}
+                onValueChange={(v) => setDraggedReview(v[0] ?? DEFAULT_REVIEW_FROM)}
+                onValueCommit={(v) => {
+                  setDraggedReview(null);
+                  saveFilters({ reviewFrom: v[0] ?? DEFAULT_REVIEW_FROM });
+                }}
+              />
+            )}
             <p className="text-muted-foreground text-xs">
               Picks under &ldquo;accept from&rdquo; still wait in Review from this confidence on; lower ones stay in the
               term list as hints. Takes effect at once for earlier runs too; nothing is mapped by it.

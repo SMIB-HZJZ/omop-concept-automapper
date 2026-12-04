@@ -89,7 +89,7 @@ export function useSaveVocabularyFilters(vocabularyId: number) {
     onError: (err) => toast.error(`Filters not saved: ${errorMessage(err)}`),
     // Refetch once the last of several quick changes is done, so an earlier answer does not undo a later one
     onSettled: (_data, _error, change) => {
-      // What waits in Review follows the threshold: its lists and counts change with it
+      // What waits in Review follows "review from" (and the bars mark "accept from")
       if (change.threshold !== undefined || change.reviewFrom !== undefined)
         void qc.invalidateQueries({ queryKey: keys.vocab(vocabularyId) });
       if (qc.isMutating({ mutationKey: MUTATION_KEY }) <= 1)

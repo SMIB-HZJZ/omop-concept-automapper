@@ -57,10 +57,11 @@ def persist_outcome(
     task_id: str | None,
     user_id: int | None,
 ) -> str:
-    """Store the decision. Returns 'mapped', 'queued', 'below_threshold' or 'skipped'.
+    """Store the decision. Returns 'queued', 'below_threshold' or 'skipped'.
 
-    A selection under the confidence threshold is kept (one row per term, the latest run wins)
-    so the Map list can show it; it never enters the review queue."""
+    A selection under the confidence threshold is kept (one row per term, the latest run wins);
+    it waits in Review from the vocabulary's "review from" on, and is a hint in the Map list
+    otherwise (see mapping.in_review)."""
     selected = state.get("selected")
     accepted = state.get("outcome") == "accepted" and selected
     concept_ids = [c["concept_id"] for c in state.get("selected_concepts") or []] or (

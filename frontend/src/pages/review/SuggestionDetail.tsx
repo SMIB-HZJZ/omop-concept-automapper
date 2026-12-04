@@ -32,7 +32,7 @@ export function SuggestionDetail({
   onDecide: (kind: "accept" | "reject", id: number) => void;
   busy: boolean;
   pending: boolean;
-  /** The vocabulary's confidence threshold, for the meter's colour */
+  /** The vocabulary's "accept from", marked on the meter */
   threshold: number;
 }) {
   // A decided suggestion leaves the list; the one that took its place is shown

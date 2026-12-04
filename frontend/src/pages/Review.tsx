@@ -39,7 +39,7 @@ const LEVELS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 export function ReviewPage() {
   const selection = useSelectedVocabulary();
-  // Confidence colours are read against the vocabulary's threshold
+  // "Accept from", marked on the confidence bars
   const { threshold } = vocabularyFilters(selection.vocabulary);
   const vocabularyId = selection.vocabularyId;
   const [status, setStatus] = useState<Status>("pending");

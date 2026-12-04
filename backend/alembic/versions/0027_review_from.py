@@ -1,5 +1,5 @@
 """Two thresholds per vocabulary: the confidence threshold ("accept from") decides what auto-map
-accepts (queued for Review, or mapped in commit mode) and AI suggest's verdict; review_from decides
+accepts (under it, the pipeline tries harder) and AI suggest's verdict; review_from decides
 from which confidence a pick under it still waits in Review. Existing vocabularies keep their
 behaviour (review_from = their threshold); new ones start at 5.
 

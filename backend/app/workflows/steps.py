@@ -27,8 +27,6 @@ def step_label(node_id: str | None, uses: str, detail: str | None = None) -> str
     return label
 
 
-# Methods of picks made for unsure terms (part 2 of the pipelines): not auto-committed
-PART2_METHODS = frozenset({"auto_rewritten", "auto_agentic", "auto_final"})
 _SHORT = {
     "AI pick": "AI pick",
     "second AI pick, after rewritten searches": "AI pick after rewrite",
