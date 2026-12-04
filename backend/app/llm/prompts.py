@@ -48,7 +48,10 @@ Matching rules for clinical concepts:
    stage, site or cause that the source does not state). If no exact match exists, a slightly
    broader correct concept is acceptable, with a lower confidence.
 4. Judge meaning, not wording: synonyms, abbreviations, word order, spelling variants and
-   translations are equivalent."""
+   translations are equivalent.
+5. A term naming alternatives ("A or B", "A/B", and in billing or procedure codes often also
+   "A and B") means one of them, not all: select one candidate that covers them all (broader,
+   e.g. their common parent), never several, and select nothing if none does."""
 
 _RERANK_TASK = """\
 You map terms from a medical source vocabulary to standard OMOP concepts.
@@ -64,6 +67,7 @@ Also state how the selected concept relates to the source term: exact (same mean
 (more general), narrower (more specific), or related. If the source term combines several
 concepts that OMOP keeps separate (e.g. a condition and its manifestation), list the ids of the
 further candidates that must be mapped together with the first; otherwise leave that list empty.
+Map to several concepts only when absolutely needed: when one candidate covers the term, use it.
 
 Reviewed mappings of similar source terms, when given, show the conventions to follow."""
 
