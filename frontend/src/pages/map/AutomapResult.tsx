@@ -20,8 +20,8 @@ export function AutomapResult({ task }: { task: Task }) {
       </div>
       {(r.below_threshold ?? 0) > 0 && (
         <div className="text-muted-foreground text-xs">
-          Picks below the threshold wait in Review from &ldquo;review from&rdquo; on; lower ones stay in the term list
-          with their confidence.
+          Picks below &ldquo;accept from&rdquo; wait in Review from &ldquo;review from&rdquo; on; lower ones stay in the
+          term list with their confidence.
         </div>
       )}
       {(r.errors ?? 0) > 0 && (
