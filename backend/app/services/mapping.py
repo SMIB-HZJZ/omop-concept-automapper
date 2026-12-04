@@ -41,7 +41,8 @@ def list_source_vocabularies(session: Session) -> list[dict]:
         text(
             """
             SELECT v.id, v.name, v.description, v.is_drug, v.source_language, v.code_vocabularies,
-                   v.created_at, v.locked, v.draft_note,
+                   v.created_at, v.locked, v.draft_note, v.target_domains, v.target_vocabularies,
+                   v.domain_mode, v.filters_locked,
                    (SELECT MAX(number) FROM mapping_release r WHERE r.vocabulary_id = v.id)
                        AS latest_release,
                    COUNT(sc.source_id) AS concept_count,
@@ -264,7 +265,8 @@ def get_source_concept(session: Session, source_id: int) -> dict | None:
                    sc.source_vocabulary_id, sc.freq, v.is_drug, sc.drug_structure,
                    sc.source_description,
                    v.code_vocabularies, v.source_language, v.name AS vocabulary_name,
-                   v.description AS vocabulary_description
+                   v.description AS vocabulary_description, v.target_domains,
+                   v.target_vocabularies, v.domain_mode, v.filters_locked
             FROM source_concepts sc JOIN source_vocabulary v ON v.id = sc.source_vocabulary_id
             WHERE sc.source_id = :s
             """

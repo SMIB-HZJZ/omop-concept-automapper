@@ -29,6 +29,16 @@ class SourceVocabulary(SQLModel, table=True):
     locked: bool = False
     # Why the current draft was opened, when not by hand (e.g. by an OMOP vocabulary update)
     draft_note: str | None = None
+    # Target filters set in the Auto-map settings; the Map panel starts from them. Locked: mappers
+    # (not admins) cannot change them, and AI suggest applies them on the server
+    target_domains: list[str] = Field(
+        default_factory=list, sa_column=Column(ARRAY(Text), server_default="{}", nullable=False)
+    )
+    target_vocabularies: list[str] = Field(
+        default_factory=list, sa_column=Column(ARRAY(Text), server_default="{}", nullable=False)
+    )
+    domain_mode: str = "prefer"  # restrict | prefer | all
+    filters_locked: bool = False
 
 
 class SourceConcept(SQLModel, table=True):

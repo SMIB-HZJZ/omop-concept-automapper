@@ -2031,6 +2031,27 @@ export interface components {
             latest_release?: number | null;
             /** Draft Note */
             draft_note?: string | null;
+            /**
+             * Target Domains
+             * @default []
+             */
+            target_domains: string[];
+            /**
+             * Target Vocabularies
+             * @default []
+             */
+            target_vocabularies: string[];
+            /**
+             * Domain Mode
+             * @default prefer
+             * @enum {string}
+             */
+            domain_mode: "restrict" | "prefer" | "all";
+            /**
+             * Filters Locked
+             * @default false
+             */
+            filters_locked: boolean;
         };
         /** SourceVocabularyUpdate */
         SourceVocabularyUpdate: {
@@ -2047,6 +2068,14 @@ export interface components {
             source_language?: string | null;
             /** Code Vocabularies */
             code_vocabularies?: string[] | null;
+            /** Target Domains */
+            target_domains?: string[] | null;
+            /** Target Vocabularies */
+            target_vocabularies?: string[] | null;
+            /** Domain Mode */
+            domain_mode?: ("restrict" | "prefer" | "all") | null;
+            /** Filters Locked */
+            filters_locked?: boolean | null;
         };
         /** SuggestProgress */
         SuggestProgress: {

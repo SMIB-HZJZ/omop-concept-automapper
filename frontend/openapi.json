@@ -5979,6 +5979,37 @@
               }
             ],
             "title": "Draft Note"
+          },
+          "target_domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Target Domains",
+            "default": []
+          },
+          "target_vocabularies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Target Vocabularies",
+            "default": []
+          },
+          "domain_mode": {
+            "type": "string",
+            "enum": [
+              "restrict",
+              "prefer",
+              "all"
+            ],
+            "title": "Domain Mode",
+            "default": "prefer"
+          },
+          "filters_locked": {
+            "type": "boolean",
+            "title": "Filters Locked",
+            "default": false
           }
         },
         "type": "object",
@@ -6053,6 +6084,63 @@
               }
             ],
             "title": "Code Vocabularies"
+          },
+          "target_domains": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Domains"
+          },
+          "target_vocabularies": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Vocabularies"
+          },
+          "domain_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "restrict",
+                  "prefer",
+                  "all"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain Mode"
+          },
+          "filters_locked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filters Locked"
           }
         },
         "type": "object",

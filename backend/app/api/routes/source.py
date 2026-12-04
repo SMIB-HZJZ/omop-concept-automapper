@@ -76,12 +76,25 @@ def create_vocabulary(body: SourceVocabularyCreate, _: AdminUser, session: Sessi
     return SourceVocabularyOut(**vocab.model_dump())
 
 
+_NOT_NULL = {
+    "name",
+    "is_drug",
+    "code_vocabularies",
+    "target_domains",
+    "target_vocabularies",
+    "domain_mode",
+    "filters_locked",
+}
+
+
 @router.patch("/{vocabulary_id}", response_model=SourceVocabularyOut)
 def update_vocabulary(
     vocabulary_id: int, body: SourceVocabularyUpdate, _: AdminUser, session: SessionDep
 ):
     vocab = _get_vocab(session, vocabulary_id)
     for field, value in body.model_dump(exclude_unset=True).items():
+        if value is None and field in _NOT_NULL:
+            continue  # null means "leave as it is" for settings that always have a value
         setattr(vocab, field, value)
     session.add(vocab)
     session.commit()

@@ -174,11 +174,27 @@ def suggest_progress(_: CurrentUser, progress_id: str = Path(pattern=_PROGRESS_I
         return SuggestProgress(step=None)
 
 
+def suggest_filters(
+    source: dict, body: SuggestRequest, is_admin: bool
+) -> tuple[list[str], list[str], str]:
+    """Target domains, vocabularies and domain mode for AI suggest: the request's, except that a
+    mapper (not an admin) of a vocabulary with locked filters gets the vocabulary's."""
+    if source.get("filters_locked") and not is_admin:
+        mode = source.get("domain_mode") or "prefer"
+        domains = list(source.get("target_domains") or [])
+        vocabularies = list(source.get("target_vocabularies") or [])
+    else:
+        mode, domains, vocabularies = body.domain_mode, body.domains, body.vocabularies
+    if mode == "all":
+        vocabularies = []
+    return domains, vocabularies, mode
+
+
 @router.post("/source-concepts/{source_id}/suggest", response_model=SuggestResponse)
 async def suggest(
     source_id: int,
     body: SuggestRequest,
-    _: CurrentUser,
+    user: CurrentUser,
     progress: str | None = Query(
         None, pattern=_PROGRESS_ID, description="Id under which the current step can be polled"
     ),
@@ -190,19 +206,20 @@ async def suggest(
     source, cfg = await asyncio.to_thread(_load_for_suggest, source_id)
     if source is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Source concept {source_id} not found")
+    domains, vocabularies, domain_mode = suggest_filters(source, body, user.role == "admin")
     state = initial_state(
         source_id=source_id,
         source_value=source["source_value"],
         source_name=source["source_concept_name"],
         source_description=source.get("source_description"),
         query=body.query,
-        domains=body.domains,
-        vocabularies=body.vocabularies if body.domain_mode != "all" else [],
+        domains=domains,
+        vocabularies=vocabularies,
         drug_specific=source["is_drug"] if body.drug_specific is None else body.drug_specific,
         threshold=body.threshold,
         atc7_codes=atc7 or None,
         drug_structure=source.get("drug_structure"),
-        domain_mode=body.domain_mode,
+        domain_mode=domain_mode,
         code_vocabularies=source.get("code_vocabularies") or [],
         vocabulary_context=vocabulary_context(
             source.get("vocabulary_name"), source.get("vocabulary_description")

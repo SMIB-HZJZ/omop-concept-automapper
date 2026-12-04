@@ -169,6 +169,11 @@ class Atc7Stats(BaseModel):
 # --------------------------------------------------------------------------- source vocabularies
 
 
+# restrict: only the chosen domains; prefer: chosen domains first, a few others allowed;
+# all: search every domain and let the reranker decide
+DomainMode = Literal["restrict", "prefer", "all"]
+
+
 class SourceVocabularyOut(BaseModel):
     id: int
     name: str
@@ -183,6 +188,12 @@ class SourceVocabularyOut(BaseModel):
     locked: bool = False
     latest_release: int | None = None
     draft_note: str | None = None
+    # Target filters from the Auto-map settings: the Map panel's starting filters; locked, they
+    # are fixed for mappers and applied to their AI suggest
+    target_domains: list[str] = []
+    target_vocabularies: list[str] = []
+    domain_mode: DomainMode = "prefer"
+    filters_locked: bool = False
 
 
 VOCABULARY_NAME_MAX = 100
@@ -251,6 +262,17 @@ class SourceVocabularyUpdate(BaseModel):
     )
     # OMOP vocabulary_ids of the codes in source_value, e.g. ["ICD10"] for MKB-10 codes
     code_vocabularies: list[str] | None = None
+    target_domains: list[str] | None = Field(default=None, max_length=100)
+    target_vocabularies: list[str] | None = Field(default=None, max_length=100)
+    domain_mode: DomainMode | None = None
+    filters_locked: bool | None = None
+
+    @field_validator("target_domains", "target_vocabularies")
+    @classmethod
+    def _clean_targets(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        return list(dict.fromkeys(v.strip() for v in value if v.strip()))
 
     @field_validator("source_language")
     @classmethod
@@ -648,11 +670,6 @@ class SuggestionDecision(BaseModel):
     ids: list[int] | None = None
     vocabulary_id: int | None = None
     min_confidence: int | None = Field(default=None, ge=1, le=10)
-
-
-# restrict: only the chosen domains; prefer: chosen domains first, a few others allowed;
-# all: search every domain and let the reranker decide
-DomainMode = Literal["restrict", "prefer", "all"]
 
 
 class AutomapRequest(BaseModel):
