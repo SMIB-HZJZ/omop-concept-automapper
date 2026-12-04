@@ -39,14 +39,12 @@ _BELOW_THRESHOLD_SQL = text(
     SELECT :s, :c, CAST(:extra AS integer[]), :conf, :method, :pipeline, :domains,
            :rationale, :task, :match_type, :path, 'below_threshold'
     WHERE NOT EXISTS (SELECT 1 FROM source_standard_map WHERE source_id = :s)
-    ON CONFLICT (source_id) WHERE status = 'below_threshold' DO UPDATE SET
-        concept_id = EXCLUDED.concept_id, extra_concept_ids = EXCLUDED.extra_concept_ids,
-        confidence = EXCLUDED.confidence, method = EXCLUDED.method,
-        pipeline = EXCLUDED.pipeline, target_domains = EXCLUDED.target_domains,
-        rationale = EXCLUDED.rationale, task_id = EXCLUDED.task_id,
-        match_type = EXCLUDED.match_type, decision_path = EXCLUDED.decision_path,
-        created_at = now()
     """
+)
+# The term's earlier below-threshold pick goes first: a new pick gets a new id, so a Review page
+# still showing the old one (from when a lower threshold let it wait there) cannot accept it
+_DROP_BELOW_THRESHOLD_SQL = text(
+    "DELETE FROM mapping_suggestion WHERE source_id = :s AND status = 'below_threshold'"
 )
 
 
@@ -99,6 +97,7 @@ def persist_outcome(
             return "skipped"
         if not accepted:
             if selected and state.get("confidence") is not None:
+                session.execute(_DROP_BELOW_THRESHOLD_SQL, params)
                 stored = session.execute(_BELOW_THRESHOLD_SQL, params).rowcount
                 return "below_threshold" if stored else "skipped"
             # Nothing usable this time: an older below-threshold result is no longer the latest

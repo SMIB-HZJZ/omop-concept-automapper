@@ -88,15 +88,22 @@ def test_review_follows_the_threshold(
 
     # A run that selected the term before the threshold was lowered does not touch the pick a
     # reviewer may have open: neither replaced by a new below-threshold pick nor by a queued one
-    for confidence, outcome in ((4, "rejected"), (9, "accepted")):
+    # (a new below-threshold pick, a queued or committed one, or no pick at all)
+    cases = [
+        (4, "rejected", "review"),
+        (9, "accepted", "review"),
+        (9, "accepted", "commit"),
+        (None, "no_match", "review"),
+    ]
+    for confidence, outcome, mode in cases:
         stored = persist_outcome(
             {
                 "source_id": headache,
-                "selected": {"concept_id": 2},
+                "selected": {"concept_id": 2} if confidence else None,
                 "confidence": confidence,
                 "outcome": outcome,
             },
-            mode="review",
+            mode=mode,
             pipeline="automap",
             domains=[],
             task_id=None,
@@ -172,4 +179,40 @@ def test_ai_suggest_uses_the_vocabulary_threshold(
     assert threshold(user_headers, threshold=9) == 6  # a mapper cannot ask for another
     assert threshold(admin_headers, threshold=9) == 9
     assert threshold(admin_headers) == 6
+    client.delete(url, headers=admin_headers)
+
+
+def test_a_new_below_threshold_pick_gets_a_new_id(
+    client, admin_headers, user_headers, embedded, fake_reranker, no_name_match
+):
+    """A Review page still showing the earlier pick (from a lower threshold) cannot accept the
+    new one by the old id."""
+    import_source_csv(client, admin_headers, 286)
+    url = "/api/source-vocabularies/286"
+
+    def below():
+        return client.get(
+            f"{url}/suggestions", params={"status": "below_threshold"}, headers=user_headers
+        ).json()["items"]
+
+    def run():
+        resp = client.post(
+            f"{url}/automap",
+            json={"domains": ["Drug", "Condition"], "drug_specific": True},
+            headers=admin_headers,
+        )
+        assert resp.status_code == 202, resp.text
+
+    fake_reranker.overrides = {"headache": 5, "essential hypertension": None}
+    run()
+    [first] = below()
+    fake_reranker.overrides = {"headache": 4, "essential hypertension": None}
+    run()
+    [second] = below()
+    assert second["confidence"] == 4 and second["id"] != first["id"]
+    client.patch(url, json={"confidence_threshold": 4}, headers=admin_headers)
+    stale = client.post(
+        "/api/suggestions/accept", json={"ids": [first["id"]]}, headers=user_headers
+    )
+    assert stale.json()["count"] == 0
     client.delete(url, headers=admin_headers)

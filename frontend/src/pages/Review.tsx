@@ -77,8 +77,9 @@ export function ReviewPage() {
     mutation.mutate(body, {
       onSuccess: (result) => {
         if (result.count === 0)
-          // Decided by a colleague meanwhile, or no longer waiting (the threshold was raised)
-          toast.info("Nothing changed: the suggestion is no longer waiting in Review. The list is refreshed.");
+          // Nothing at that level, decided by a colleague meanwhile, or no longer waiting (the
+          // threshold was raised)
+          toast.info("Nothing changed: no such suggestion is waiting in Review now. The list is refreshed.");
         else toast.success(`${kind === "accept" ? "Accepted" : "Rejected"} ${result.count} suggestion(s)`);
         setSelected([]);
       },
