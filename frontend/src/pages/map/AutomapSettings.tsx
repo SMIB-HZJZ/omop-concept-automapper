@@ -106,7 +106,10 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
         ),
       "Auto-mapping",
     );
-    if (started) setOpen(false);
+    if (started) {
+      setOpen(false);
+      setRerunReview(false); // one run only
+    }
   };
 
   return {
@@ -279,8 +282,9 @@ export function useAutomapControls({ vocabularyId, isDrug }: { vocabularyId: num
             <Label htmlFor="automap-rerun-review" className="grid gap-0.5 font-normal">
               <span className="font-medium">Also re-run terms waiting in Review</span>
               <span className="text-muted-foreground text-xs">
-                Their picks are replaced by the new ones (not counted as rejected); a term the run finds nothing for
-                keeps its pick. Use it after changing the settings or the prompts.
+                The new pick replaces the waiting one, also when it is weaker (the term may then leave Review); the old
+                pick is not counted as rejected. A term the run finds no pick for keeps its pick. Use it after changing
+                the settings or the prompts.
               </span>
             </Label>
           </div>

@@ -51,8 +51,8 @@ Matching rules for clinical concepts:
    translations are equivalent.
 5. A term may name alternatives ("A or B", often "A/B", and in billing or procedure codes
    sometimes "A and B"). Decide from the context whether it means one of them or all of them
-   ("A/B" can mean both). For one of them, select one candidate that covers them all (broader,
-   e.g. their common parent), not several, or nothing if none does."""
+   ("A/B" can mean both). For one of them, select the closest candidate that covers them all
+   (broader, e.g. their common parent), not several, or nothing if none does."""
 
 _RERANK_TASK = """\
 You map terms from a medical source vocabulary to standard OMOP concepts.
@@ -68,7 +68,8 @@ Also state how the selected concept relates to the source term: exact (same mean
 (more general), narrower (more specific), or related. If the source term combines several
 concepts that OMOP keeps separate (e.g. a condition and its manifestation), list the ids of the
 further candidates that must be mapped together with the first; otherwise leave that list empty.
-Map to several concepts only when absolutely needed: when one candidate covers the term, use it.
+Map to several concepts only when absolutely needed: when one candidate matches the whole term,
+use it.
 
 Reviewed mappings of similar source terms, when given, show the conventions to follow."""
 

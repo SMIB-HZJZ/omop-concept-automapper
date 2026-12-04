@@ -270,6 +270,17 @@ def test_rerun_replaces_picks_waiting_in_review(
     assert after["headache"][1] == 6 and after["headache"][0] != before["headache"][0]
     assert after["metformin 500 mg tableta"][0] != before["metformin 500 mg tableta"][0]
     assert after["type 2 diabetes"] == before["type 2 diabetes"]
+    # The new judgement wins, also when weaker: a waiting pick replaced by one under "review
+    # from" leaves Review and is a hint in the term list
+    fake_reranker.overrides = {"metformin 500 mg tableta": 3, "type 2 diabetes": None}
+    run(rerun_review=True)
+    assert "metformin 500 mg tableta" not in waiting()
+    hints = client.get(
+        f"{url}/suggestions", params={"status": "below_threshold"}, headers=user_headers
+    ).json()["items"]
+    assert [(h["source_concept_name"], h["confidence"]) for h in hints] == [
+        ("metformin 500 mg tableta", 3)
+    ]
     # Replaced picks were dropped, not rejected: calibration does not count them
     rejected = client.get(
         f"{url}/suggestions", params={"status": "rejected"}, headers=user_headers
