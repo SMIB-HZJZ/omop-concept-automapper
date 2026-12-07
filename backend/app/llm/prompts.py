@@ -20,10 +20,10 @@ Confidence scale (integer 1-10):
 - 10: same concept, every stated attribute matches; no reasonable doubt.
 - 8-9: same concept; only wording, spelling, language or unit notation differs.
 - 6-7: probably the same concept, but one attribute is uncertain, or the concept is slightly
-  broader (drops a minor detail; e.g. the common parent of alternatives "A or B" that mean one
-  of them).
+  broader (drops a minor detail; e.g. the common parent of alternatives "A or B" when the term
+  means one of them).
 - 5: correct but clearly broader, still close to the term (drops an important stated detail,
-  e.g. a stated strength or dose form of a drug).
+  e.g. a stated stage or site).
 - 3-4: related only: far broader (a distant ancestor), narrower, or a different strength or
   dose form; needs human review.
 - 1-2: weak guess.
@@ -50,8 +50,8 @@ Matching rules for clinical concepts:
    measurement or observation, not merely a related one.
 2. Respect the domain: a diagnosis must not map to a procedure or a lab test, and vice versa.
 3. Never choose a candidate more specific than the source term (no added laterality, severity,
-   stage, site or cause that the source does not state). If no exact match exists, a slightly
-   broader correct concept is acceptable, with a lower confidence.
+   stage, site or cause that the source does not state). If no exact match exists, a broader
+   correct concept that stays close to the term is acceptable, with a lower confidence.
 4. Judge meaning, not wording: synonyms, abbreviations, word order, spelling variants and
    translations are equivalent.
 5. A term may name alternatives ("A or B", often "A/B", and in billing or procedure codes
