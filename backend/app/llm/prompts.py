@@ -19,8 +19,11 @@ CONFIDENCE_SCALE = """\
 Confidence scale (integer 1-10):
 - 10: same concept, every stated attribute matches; no reasonable doubt.
 - 8-9: same concept; only wording, spelling, language or unit notation differs.
-- 6-7: probably the same concept, but one attribute is uncertain or slightly less specific.
-- 3-5: related concept only (broader/narrower, different form or strength); needs human review.
+- 6-7: probably the same concept, but one attribute is uncertain, or the concept is slightly
+  broader (drops a minor detail).
+- 5: correct but clearly broader (drops an important detail, e.g. the common parent of
+  alternatives "A or B").
+- 3-4: related concept only (narrower, different form or strength); needs human review.
 - 1-2: weak guess.
 If no candidate is at least related, select nothing (null) instead of a low score."""
 
