@@ -24,8 +24,9 @@ Confidence scale (integer 1-10):
   means one of them).
 - 5: correct but clearly broader, still close to the term (drops an important stated detail,
   e.g. a stated stage or site).
-- 3-4: related only: far broader (a distant ancestor), narrower, or a different strength or
-  dose form; needs human review.
+- 3-4: related only: far broader (a distant ancestor), narrower, or a drug whose stated strength
+  or dose form is missing or different (compatible forms, e.g. tablet vs film-coated tablet,
+  count as the same); needs human review.
 - 1-2: weak guess.
 If no candidate is at least related, select nothing (null) instead of a low score."""
 
