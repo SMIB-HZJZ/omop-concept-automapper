@@ -427,7 +427,7 @@ def test_calibration_judges_each_level_on_its_own(
     # Enough at 5, but 1 in 4 wrong: overall still above 95 %, yet 5 is not recommended
     suggest(5, 2, rejected=1)
     assert recommended() == 8
-    # 6 qualifies on its own; 7 has too few decisions and is judged with the other small levels
+    # 6 qualifies on its own; 7 has too few decisions and is judged as the thin group
     suggest(6, 4)
     suggest(7, 1)
     assert recommended() == 6

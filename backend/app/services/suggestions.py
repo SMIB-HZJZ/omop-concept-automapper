@@ -268,8 +268,8 @@ def calibration(
         )
         method["accepted"] += r["accepted"]
         method["rejected"] += r["rejected"]
-    # Each level is judged on its own decisions, so many confident picks cannot carry a level with
-    # few or poor ones: the recommendation is the lowest level that has at least min_sample
+    # A level with enough decisions is judged on its own, so confident picks cannot carry a poor
+    # one: the recommendation is the lowest level that has at least min_sample
     # decisions and meets the target, with every such level above it meeting it too. Levels with
     # fewer decisions are judged together and must meet the target as a group, checked at each
     # of them from the top: once the group misses it, nothing lower is recommended, so good thin
