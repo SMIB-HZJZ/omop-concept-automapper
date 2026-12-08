@@ -1973,7 +1973,7 @@
           "mapping"
         ],
         "summary": "Calibration",
-        "description": "How often reviewers accepted suggestions per confidence level; the recommended threshold\nis the lowest confidence that keeps precision at or above the target, over at least\n``min_sample`` decisions from that confidence on.",
+        "description": "How often reviewers accepted suggestions per confidence level; the recommended threshold\nis the lowest confidence with at least ``min_sample`` decisions of its own that meet the\ntarget, as do the levels above it (levels with fewer decisions judged together).",
         "operationId": "calibration_api_suggestions_calibration_get",
         "security": [
           {

@@ -271,7 +271,8 @@ def calibration(
     # Each level is judged on its own decisions, so many confident picks cannot carry a level with
     # few or poor ones: the recommendation is the lowest level that has at least min_sample
     # decisions and meets the target, with every such level above it meeting it too. Levels with
-    # fewer decisions are judged together and must meet the target as a group.
+    # fewer decisions are judged together and must meet the target as a group; where they miss
+    # it, nothing lower is recommended (good thin levels lower down cannot outweigh them).
     recommended = None
     accepted = decided = 0
     few_accepted = few_decided = 0
@@ -290,7 +291,7 @@ def calibration(
         few_ok = few_decided == 0 or few_accepted / few_decided >= target_precision
         if meets and above_ok and few_ok:
             recommended = confidence
-        above_ok = above_ok and meets
+        above_ok = above_ok and meets and few_ok
     for m in methods.values():
         total = m["accepted"] + m["rejected"]
         m["precision"] = m["accepted"] / total if total else None

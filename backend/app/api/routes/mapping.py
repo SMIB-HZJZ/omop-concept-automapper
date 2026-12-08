@@ -408,8 +408,8 @@ def calibration(
     min_sample: int = Query(suggestions.CALIBRATION_MIN_SAMPLE, ge=1),
 ):
     """How often reviewers accepted suggestions per confidence level; the recommended threshold
-    is the lowest confidence that keeps precision at or above the target, over at least
-    ``min_sample`` decisions from that confidence on."""
+    is the lowest confidence with at least ``min_sample`` decisions of its own that meet the
+    target, as do the levels above it (levels with fewer decisions judged together)."""
     return suggestions.calibration(session, vocabulary_id, target_precision, min_sample)
 
 

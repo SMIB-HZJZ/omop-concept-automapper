@@ -49,7 +49,8 @@ export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null
           ) : (
             <>
               no recommendation yet: it needs a confidence level with at least {data.min_sample} decisions of its own,
-              right in at least {percent(data.target_precision)}, and every level above it as good.
+              right in at least {percent(data.target_precision)}, with every level above it as good (levels with fewer
+              decisions judged together).
             </>
           )}{" "}
           This vocabulary accepts from <b>{threshold}</b>.
