@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, ChevronLeft, ChevronRight, ListChecks, Maximize2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ListChecks, Loader2, Maximize2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -63,6 +63,9 @@ export function ReviewPage() {
   const accept = useDecideSuggestions(vocabularyId, "accept");
   const reject = useDecideSuggestions(vocabularyId, "reject");
   const busy = accept.isPending || reject.isPending;
+  // What a bulk action is doing, shown while it runs (they can take a while on a large queue)
+  const [running, setRunning] = useState<{ action: string; text: string } | null>(null);
+  const spinning = (action: string) => running?.action === action;
   // A released vocabulary is locked: suggestions can be rejected but not accepted
   const locked = selection.vocabulary?.locked ?? false;
 
@@ -81,7 +84,13 @@ export function ReviewPage() {
       return;
     }
     const mutation = kind === "accept" ? accept : reject;
+    const verb = kind === "accept" ? "Accepting" : "Rejecting";
+    if (body.min_confidence !== undefined)
+      setRunning({ action: `${kind}-all`, text: `${verb} every suggestion with confidence ≥ ${body.min_confidence}…` });
+    else if ((body.ids?.length ?? 0) > 1)
+      setRunning({ action: `${kind}-selected`, text: `${verb} ${body.ids?.length} suggestions…` });
     mutation.mutate(body, {
+      onSettled: () => setRunning(null),
       onSuccess: (result) => {
         after?.(result.count);
         if (result.count === 0)
@@ -397,14 +406,15 @@ export function ReviewPage() {
                 disabled={selected.length === 0 || busy || locked}
                 onClick={() => decide("accept", { ids: selected.map(Number) })}
               >
-                <Check /> Accept selected ({selected.length})
+                {spinning("accept-selected") ? <Loader2 className="animate-spin" /> : <Check />} Accept selected (
+                {selected.length})
               </Button>
               <Button
                 variant="outline"
                 disabled={selected.length === 0 || busy}
                 onClick={() => decide("reject", { ids: selected.map(Number) })}
               >
-                <X /> Reject selected
+                {spinning("reject-selected") ? <Loader2 className="animate-spin" /> : <X />} Reject selected
               </Button>
               <div className="bg-border mx-2 hidden h-6 w-px sm:block" />
               <Select value={String(bulkLevel)} onValueChange={(v) => setBulkLevel(Number(v))}>
@@ -422,6 +432,7 @@ export function ReviewPage() {
               <ConfirmDialog
                 trigger={
                   <Button variant="secondary" disabled={busy || locked}>
+                    {spinning("accept-all") && <Loader2 className="animate-spin" />}
                     Accept all ≥ {bulkLevel}
                   </Button>
                 }
@@ -433,6 +444,7 @@ export function ReviewPage() {
               <ConfirmDialog
                 trigger={
                   <Button variant="outline" disabled={busy}>
+                    {spinning("reject-all") && <Loader2 className="animate-spin" />}
                     Reject all ≥ {bulkLevel}
                   </Button>
                 }
@@ -442,6 +454,16 @@ export function ReviewPage() {
                 destructive
                 onConfirm={() => decide("reject", { vocabulary_id: vocabularyId, min_confidence: bulkLevel })}
               />
+            </div>
+          )}
+
+          {running && (
+            <div
+              role="status"
+              className="border-primary/30 bg-primary/5 flex items-center gap-2 rounded-xl border px-3 py-2 text-sm"
+            >
+              <Loader2 className="text-primary size-4 shrink-0 animate-spin" />
+              {running.text} The list updates when it is done.
             </div>
           )}
 
