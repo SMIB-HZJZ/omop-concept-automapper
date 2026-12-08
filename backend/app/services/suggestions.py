@@ -221,7 +221,8 @@ def _invalidate(session: Session, source_ids: list[int]) -> None:
 
 
 CALIBRATION_TARGET = 0.99
-CALIBRATION_MIN_SAMPLE = 300
+# Decisions a confidence level needs to be judged on its own
+CALIBRATION_MIN_SAMPLE = 100
 
 
 def calibration(
@@ -233,8 +234,8 @@ def calibration(
     """Precision of auto-map suggestions per confidence level, from review decisions.
 
     A suggestion counts as correct when it was accepted. The recommended threshold is the lowest
-    confidence from which on the accepted share is at least ``target_precision``, counted over
-    at least ``min_sample`` decisions at that confidence or above."""
+    confidence whose own accepted share, over at least ``min_sample`` decisions, is at least
+    ``target_precision``, as is that of every level above it (see below)."""
     where = "ms.status IN ('accepted', 'rejected')"
     params: dict = {}
     if vocabulary_id is not None:
@@ -267,14 +268,29 @@ def calibration(
         )
         method["accepted"] += r["accepted"]
         method["rejected"] += r["rejected"]
+    # Each level is judged on its own decisions, so many confident picks cannot carry a level with
+    # few or poor ones: the recommendation is the lowest level that has at least min_sample
+    # decisions and meets the target, with every such level above it meeting it too. Levels with
+    # fewer decisions are judged together and must meet the target as a group.
     recommended = None
     accepted = decided = 0
+    few_accepted = few_decided = 0
+    above_ok = True
     for confidence in sorted(levels, reverse=True):
-        accepted += levels[confidence]["accepted"]
-        decided += levels[confidence]["accepted"] + levels[confidence]["rejected"]
-        levels[confidence]["precision_at_or_above"] = accepted / decided
-        if decided >= min_sample and accepted / decided >= target_precision:
+        level = levels[confidence]
+        n = level["accepted"] + level["rejected"]
+        accepted += level["accepted"]
+        decided += n
+        level["precision_at_or_above"] = accepted / decided
+        if n < min_sample:
+            few_accepted += level["accepted"]
+            few_decided += n
+            continue
+        meets = level["accepted"] / n >= target_precision
+        few_ok = few_decided == 0 or few_accepted / few_decided >= target_precision
+        if meets and above_ok and few_ok:
             recommended = confidence
+        above_ok = above_ok and meets
     for m in methods.values():
         total = m["accepted"] + m["rejected"]
         m["precision"] = m["accepted"] / total if total else None

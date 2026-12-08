@@ -37,15 +37,16 @@ def test_calibration_recommends_a_threshold(client, admin_headers, user_headers,
         ]
     )
     url = "/api/suggestions/calibration"
-    # The defaults (99 %, at least 300 decisions) recommend nothing from 4 decisions
+    # The defaults (99 %, 100 decisions per level) recommend nothing from 4 decisions
     cal = client.get(url, params={"vocabulary_id": 70}, headers=user_headers).json()
-    assert cal["target_precision"] == 0.99 and cal["min_sample"] == 300
+    assert cal["target_precision"] == 0.99 and cal["min_sample"] == 100
     assert cal["decided"] == 4 and cal["recommended_threshold"] is None
-    # Precision alone would pick 9; with a sample of 2 it must also have 2 decisions from there on
-    params = {"vocabulary_id": 70, "target_precision": 0.95, "min_sample": 2}
+    # With one decision per level judged alone, 9 is the lowest right in 95 %
+    params = {"vocabulary_id": 70, "target_precision": 0.95, "min_sample": 1}
     cal = client.get(url, params=params, headers=user_headers).json()
     assert cal["recommended_threshold"] == 9
-    params["min_sample"] = 3
+    # Needing 2 per level, none has enough; judged together, the four are not right in 95 %
+    params["min_sample"] = 2
     cal = client.get(url, params=params, headers=user_headers).json()
     assert cal["recommended_threshold"] is None
     assert [lv["precision_at_or_above"] for lv in cal["levels"]] == [1.0, 1.0, 2 / 3, 0.5]
@@ -398,3 +399,38 @@ def test_a_rejected_pick_stays_on_the_term_list(
     item = next(i for i in unmapped["items"] if i["source_concept_name"] == "rej one")
     assert item["low_status"] == "below_threshold" and item["low_confidence"] == 2
     assert item["low_rejected_by"] is None
+
+
+def test_calibration_judges_each_level_on_its_own(
+    client, admin_headers, user_headers, loaded_vocabulary
+):
+    """Many confident picks cannot carry a level with few or poor decisions of its own."""
+    import_source_csv(client, admin_headers, 78, CSV.replace(b"cal", b"lvl"))
+
+    def suggest(confidence, accepted, rejected=0):
+        _suggest(
+            [("lvl one", confidence, "accepted", "auto_standard")] * accepted
+            + [("lvl one", confidence, "rejected", "auto_standard")] * rejected,
+            vocabulary_id=78,
+        )
+
+    url = "/api/suggestions/calibration"
+    params = {"vocabulary_id": 78, "target_precision": 0.95, "min_sample": 4}
+
+    def recommended():
+        return client.get(url, params=params, headers=user_headers).json()["recommended_threshold"]
+
+    # Many right at 8, one at 5: 5 has too few decisions of its own
+    suggest(8, 30)
+    suggest(5, 1)
+    assert recommended() == 8
+    # Enough at 5, but 1 in 4 wrong: overall still above 95 %, yet 5 is not recommended
+    suggest(5, 2, rejected=1)
+    assert recommended() == 8
+    # 6 qualifies on its own; 7 has too few decisions and is judged with the other small levels
+    suggest(6, 4)
+    suggest(7, 1)
+    assert recommended() == 6
+    # A poor level above blocks everything under it
+    suggest(9, 3, rejected=2)
+    assert recommended() is None

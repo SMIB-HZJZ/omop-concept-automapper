@@ -14,7 +14,7 @@ const percent = (x: number | null | undefined) => (x == null ? "—" : `${Math.r
 
 /** How often AI picks were right per confidence level (accepted in Review, or confirmed / overridden by a
  * mapping made by hand in Map, also under the threshold), and the threshold that keeps
- * at least 99% of auto-accepted mappings correct, counted over at least 300 decisions from it on. */
+ * each confidence level from it up right in at least 99% of at least 100 decisions of its own. */
 export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null }) {
   const { isAdmin } = useAuth();
   // The Review page's vocabulary (the same selection) and its threshold
@@ -43,17 +43,13 @@ export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null
           From {data.decided.toLocaleString()} decisions (Review, and terms mapped by hand in Map):{" "}
           {recommended ? (
             <>
-              suggestions with confidence ≥ <b>{recommended}</b> were right in at least {percent(data.target_precision)}{" "}
-              of cases.
-            </>
-          ) : data.decided < data.min_sample ? (
-            <>
-              a recommendation needs at least {data.min_sample} decisions ({data.decided.toLocaleString()} so far).
+              each confidence level from <b>{recommended}</b> up was right in at least {percent(data.target_precision)}{" "}
+              of its decisions (levels with fewer than {data.min_sample} judged together).
             </>
           ) : (
             <>
-              no confidence level was right in {percent(data.target_precision)} of at least {data.min_sample} decisions
-              yet, so there is no recommendation.
+              no recommendation yet: it needs a confidence level with at least {data.min_sample} decisions of its own,
+              right in at least {percent(data.target_precision)}, and every level above it as good.
             </>
           )}{" "}
           This vocabulary accepts from <b>{threshold}</b>.
