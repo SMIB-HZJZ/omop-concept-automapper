@@ -31,7 +31,8 @@ export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null
       ),
   });
   const data = calibration.data;
-  if (!data || data.decided < data.min_sample) return null; // too few decisions to say anything
+  // The numbers from 20 decisions on; the recommendation needs min_sample of them
+  if (!data || data.decided < 20) return null; // too few decisions to say anything
 
   const recommended = data.recommended_threshold;
   return (
@@ -44,6 +45,10 @@ export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null
             <>
               suggestions with confidence ≥ <b>{recommended}</b> were right in at least {percent(data.target_precision)}{" "}
               of cases.
+            </>
+          ) : data.decided < data.min_sample ? (
+            <>
+              a recommendation needs at least {data.min_sample} decisions ({data.decided.toLocaleString()} so far).
             </>
           ) : (
             <>
