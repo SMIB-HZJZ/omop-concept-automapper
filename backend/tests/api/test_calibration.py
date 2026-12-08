@@ -37,9 +37,9 @@ def test_calibration_recommends_a_threshold(client, admin_headers, user_headers,
         ]
     )
     url = "/api/suggestions/calibration"
-    # The defaults (99 %, at least 100 decisions) recommend nothing from 4 decisions
+    # The defaults (99 %, at least 300 decisions) recommend nothing from 4 decisions
     cal = client.get(url, params={"vocabulary_id": 70}, headers=user_headers).json()
-    assert cal["target_precision"] == 0.99 and cal["min_sample"] == 100
+    assert cal["target_precision"] == 0.99 and cal["min_sample"] == 300
     assert cal["decided"] == 4 and cal["recommended_threshold"] is None
     # Precision alone would pick 9; with a sample of 2 it must also have 2 decisions from there on
     params = {"vocabulary_id": 70, "target_precision": 0.95, "min_sample": 2}

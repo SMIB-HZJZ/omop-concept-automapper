@@ -217,7 +217,7 @@ def _invalidate(session: Session, source_ids: list[int]) -> None:
 
 
 CALIBRATION_TARGET = 0.99
-CALIBRATION_MIN_SAMPLE = 100
+CALIBRATION_MIN_SAMPLE = 300
 
 
 def calibration(

@@ -2016,7 +2016,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "default": 100,
+              "default": 300,
               "title": "Min Sample"
             }
           }
