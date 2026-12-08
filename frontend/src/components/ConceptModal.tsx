@@ -7,12 +7,13 @@ import {
   GitBranch,
   Info,
   Link2,
+  Plus,
   Sparkles,
   TriangleAlert,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/api/client";
@@ -24,36 +25,55 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ConceptModalContext, type OpenConceptOptions } from "@/hooks/useConceptModal";
+import { ConceptModalContext, notMappable, type ConceptPicker, type OpenConceptOptions } from "@/hooks/useConceptModal";
+
+/** Adding a concept to the mapping being edited, when the Map panel offers it */
+type Pick = { pick: (c: Concept) => void; reason: (c: Concept) => string | null };
+const PickContext = createContext<Pick | null>(null);
 
 /** Provides openConcept() to the app and renders the concept modal. */
 export function ConceptModalProvider({ children }: { children: ReactNode }) {
   // A stack, so the modal can go back after following a parent, child or relationship
   const [stack, setStack] = useState<{ id: number; explain: boolean }[]>([]);
+  const [picker, setPicker] = useState<ConceptPicker | null>(null);
   const openConcept = useCallback(
     (id: number, options?: OpenConceptOptions) => setStack([{ id, explain: !!options?.explain }]),
     [],
   );
-  const api = useMemo(() => ({ openConcept }), [openConcept]);
+  const api = useMemo(() => ({ openConcept, setPicker }), [openConcept]);
   const current = stack.length ? stack[stack.length - 1] : null;
+  const pick = useMemo<Pick | null>(
+    () =>
+      picker && {
+        pick: (c) => {
+          picker.pick(c);
+          toast.success(`Added “${c.concept_name}” to the mapping`);
+          setStack([]);
+        },
+        reason: (c) => notMappable(c) ?? picker.blocked?.(c) ?? null,
+      },
+    [picker],
+  );
 
   return (
     <ConceptModalContext.Provider value={api}>
       {children}
-      <Dialog open={current !== null} onOpenChange={(open) => !open && setStack([])}>
-        <DialogContent className="flex max-h-[88vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
-          {current !== null && (
-            <ConceptView
-              key={`${stack.length}:${current.id}`}
-              conceptId={current.id}
-              explainOnOpen={current.explain}
-              canGoBack={stack.length > 1}
-              onBack={() => setStack((s) => s.slice(0, -1))}
-              onOpen={(id) => setStack((s) => (s[s.length - 1]?.id === id ? s : [...s, { id, explain: false }]))}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <PickContext.Provider value={pick}>
+        <Dialog open={current !== null} onOpenChange={(open) => !open && setStack([])}>
+          <DialogContent className="flex max-h-[88vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+            {current !== null && (
+              <ConceptView
+                key={`${stack.length}:${current.id}`}
+                conceptId={current.id}
+                explainOnOpen={current.explain}
+                canGoBack={stack.length > 1}
+                onBack={() => setStack((s) => s.slice(0, -1))}
+                onOpen={(id) => setStack((s) => (s[s.length - 1]?.id === id ? s : [...s, { id, explain: false }]))}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
+      </PickContext.Provider>
     </ConceptModalContext.Provider>
   );
 }
@@ -79,6 +99,7 @@ function ConceptView({
   onOpen: (id: number) => void;
 }) {
   const details = useConceptDetails(conceptId);
+  const pick = useContext(PickContext);
   // The explanation costs an LLM call: only on request (the header button or an "Explain" button)
   const [explain, setExplain] = useState(explainOnOpen);
   const d = details.data;
@@ -99,6 +120,7 @@ function ConceptView({
                 <Sparkles /> Explain with AI
               </Button>
             )}
+            {c && pick && <PickButton concept={c} pick={pick} className="float-right ml-2" />}
             {c ? (
               <>
                 <DialogTitle className="text-lg leading-snug">{c.concept_name}</DialogTitle>
@@ -357,27 +379,64 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** "Map to this": adds the concept to the mapping being edited in Map, or says why it cannot. */
+function PickButton({
+  concept,
+  pick,
+  compact = false,
+  className,
+}: {
+  concept: Concept;
+  pick: Pick;
+  compact?: boolean;
+  className?: string;
+}) {
+  const reason = pick.reason(concept);
+  const label = `Map to ${concept.concept_name}`;
+  return (
+    // A disabled button shows no title: the wrapper carries the reason
+    <span className={className} title={reason ?? label}>
+      <Button
+        variant="outline"
+        size={compact ? "icon-sm" : "sm"}
+        className={compact ? undefined : "gap-1.5"}
+        disabled={!!reason}
+        aria-label={compact ? label : undefined}
+        onClick={() => pick.pick(concept)}
+      >
+        <Plus /> {compact ? null : "Map to this"}
+      </Button>
+    </span>
+  );
+}
+
 function ConceptRow({ concept, onOpen, note }: { concept: Concept; onOpen: (id: number) => void; note?: string }) {
   const std = standardLabel(concept);
+  const pick = useContext(PickContext);
   return (
-    <motion.button
-      type="button"
+    <motion.div
       layout="position"
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      onClick={() => onOpen(concept.concept_id)}
-      className="group hover:bg-accent/60 flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors"
+      className="flex items-center gap-1"
     >
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium">{concept.concept_name}</div>
-        <div className="text-muted-foreground truncate text-xs">
-          {note ? `${note} · ` : ""}
-          {concept.concept_class_id} · {concept.vocabulary_id} · {concept.concept_id}
-          {concept.standard_concept !== "S" ? ` · ${std.text.toLowerCase()}` : ""}
+      <button
+        type="button"
+        onClick={() => onOpen(concept.concept_id)}
+        className="group hover:bg-accent/60 flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">{concept.concept_name}</div>
+          <div className="text-muted-foreground truncate text-xs">
+            {note ? `${note} · ` : ""}
+            {concept.concept_class_id} · {concept.vocabulary_id} · {concept.concept_id}
+            {concept.standard_concept !== "S" ? ` · ${std.text.toLowerCase()}` : ""}
+          </div>
         </div>
-      </div>
-      <ChevronRight className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-    </motion.button>
+        <ChevronRight className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+      </button>
+      {pick && <PickButton concept={concept} pick={pick} compact className="shrink-0" />}
+    </motion.div>
   );
 }
 
@@ -393,6 +452,7 @@ function ConceptList({ items, onOpen, empty }: { items: Concept[]; onOpen: (id: 
 }
 
 function Hierarchy({ details, onOpen }: { details: ConceptDetails; onOpen: (id: number) => void }) {
+  const pick = useContext(PickContext);
   const more = (shown: number, total: number) =>
     total > shown ? <p className="text-muted-foreground px-3 pt-1 text-xs">… and {total - shown} more</p> : null;
   return (
@@ -412,7 +472,10 @@ function Hierarchy({ details, onOpen }: { details: ConceptDetails; onOpen: (id: 
         <ConceptList items={details.children} onOpen={onOpen} empty="No children: nothing is more specific." />
         {more(details.children.length, details.child_count)}
       </Section>
-      <p className="text-muted-foreground pt-2 text-xs">Click a concept to open it; use ← to go back.</p>
+      <p className="text-muted-foreground pt-2 text-xs">
+        Click a concept to open it; use ← to go back.
+        {pick ? " + adds a concept to the mapping you are editing." : ""}
+      </p>
     </div>
   );
 }

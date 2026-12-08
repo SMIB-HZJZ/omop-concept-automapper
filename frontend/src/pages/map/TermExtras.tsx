@@ -68,11 +68,18 @@ export function WaitingSuggestion({
   );
 }
 
-/** The latest auto-mapping pick for this term that stayed under the confidence threshold: not in
- *  the review queue, shown as a hint the mapper can take over. */
+/** The latest AI pick for this term that is not waiting in Review: one under "review from", or one
+ *  rejected in Review (marked so). Shown as a hint the mapper can take over. */
 export function BelowThresholdPick({ suggestion, onSelect }: { suggestion: Suggestion; onSelect: () => void }) {
+  const rejected = suggestion.status === "rejected";
   return (
     <div className="rounded-xl border border-dashed px-3 py-2">
+      {rejected && (
+        <div className="text-destructive mb-1 flex items-center gap-1 text-xs font-medium">
+          <X className="size-3" /> Rejected in Review by {suggestion.decided_by ?? "—"}
+          {suggestion.decided_at ? `, ${formatDate(suggestion.decided_at)}` : ""}
+        </div>
+      )}
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <Sparkles className="text-muted-foreground mt-0.5 size-4 shrink-0" />
         <div className="min-w-0 flex-1 space-y-0.5">
@@ -91,7 +98,8 @@ export function BelowThresholdPick({ suggestion, onSelect }: { suggestion: Sugge
             ))}
             <span className="text-muted-foreground">
               {" "}
-              · confidence <b className="text-warning">{suggestion.confidence}</b> (below the threshold)
+              · confidence <b className="text-warning">{suggestion.confidence}</b>
+              {rejected ? "" : " (below the threshold)"}
               {suggestion.match_type && suggestion.match_type !== "exact" ? ` · ${suggestion.match_type} match` : ""}
             </span>
           </div>

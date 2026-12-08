@@ -9,6 +9,7 @@ import {
   MousePointerClick,
   Search as SearchIcon,
   Sparkles,
+  X,
 } from "lucide-react";
 import {
   useCallback,
@@ -148,9 +149,18 @@ const unmappedColumns = (othersOn: Map<number, string[]>, reviewFrom: number): C
           className={cn("gap-1 border-dashed", BAND_BADGE[confidenceBand(row.original.low_confidence ?? 0)])}
           title={`Last auto-mapping picked "${row.original.low_concept_name}"${
             row.original.low_extra_count ? ` (+ ${row.original.low_extra_count} more)` : ""
-          } with confidence ${row.original.low_confidence}, under "review from" (${reviewFrom}), so it is not in Review`}
+          } with confidence ${row.original.low_confidence}${
+            row.original.low_status === "rejected"
+              ? `; rejected in Review by ${row.original.low_rejected_by ?? "—"}`
+              : `, under "review from" (${reviewFrom}), so it is not in Review`
+          }`}
         >
-          <Sparkles className="size-3 opacity-70" /> {row.original.low_confidence}
+          {row.original.low_status === "rejected" ? (
+            <X className="size-3 opacity-70" />
+          ) : (
+            <Sparkles className="size-3 opacity-70" />
+          )}{" "}
+          {row.original.low_confidence}
         </Badge>
       ) : null,
   },

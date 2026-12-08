@@ -216,13 +216,21 @@ def _invalidate(session: Session, source_ids: list[int]) -> None:
         mapping.invalidate_vocabulary(vocabulary_id)
 
 
+CALIBRATION_TARGET = 0.99
+CALIBRATION_MIN_SAMPLE = 100
+
+
 def calibration(
-    session: Session, vocabulary_id: int | None, target_precision: float = 0.95
+    session: Session,
+    vocabulary_id: int | None,
+    target_precision: float = CALIBRATION_TARGET,
+    min_sample: int = CALIBRATION_MIN_SAMPLE,
 ) -> dict:
     """Precision of auto-map suggestions per confidence level, from review decisions.
 
     A suggestion counts as correct when it was accepted. The recommended threshold is the lowest
-    confidence from which on the accepted share is at least ``target_precision``."""
+    confidence from which on the accepted share is at least ``target_precision``, counted over
+    at least ``min_sample`` decisions at that confidence or above."""
     where = "ms.status IN ('accepted', 'rejected')"
     params: dict = {}
     if vocabulary_id is not None:
@@ -261,7 +269,7 @@ def calibration(
         accepted += levels[confidence]["accepted"]
         decided += levels[confidence]["accepted"] + levels[confidence]["rejected"]
         levels[confidence]["precision_at_or_above"] = accepted / decided
-        if accepted / decided >= target_precision:
+        if decided >= min_sample and accepted / decided >= target_precision:
             recommended = confidence
     for m in methods.values():
         total = m["accepted"] + m["rejected"]
@@ -269,6 +277,7 @@ def calibration(
     return {
         "decided": sum(lv["accepted"] + lv["rejected"] for lv in levels.values()),
         "target_precision": target_precision,
+        "min_sample": min_sample,
         "recommended_threshold": recommended,
         "levels": sorted(levels.values(), key=lambda lv: -lv["confidence"]),
         "methods": sorted(methods.values(), key=lambda m: m["method"]),

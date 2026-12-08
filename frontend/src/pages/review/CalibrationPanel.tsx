@@ -14,7 +14,7 @@ const percent = (x: number | null | undefined) => (x == null ? "—" : `${Math.r
 
 /** How often AI picks were right per confidence level (accepted in Review, or confirmed / overridden by a
  * mapping made by hand in Map, also under the threshold), and the threshold that keeps
- * at least 95% of auto-accepted mappings correct. */
+ * at least 99% of auto-accepted mappings correct, counted over at least 100 decisions from it on. */
 export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null }) {
   const { isAdmin } = useAuth();
   // The Review page's vocabulary (the same selection) and its threshold
@@ -31,7 +31,7 @@ export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null
       ),
   });
   const data = calibration.data;
-  if (!data || data.decided < 20) return null; // too few decisions to say anything
+  if (!data || data.decided < data.min_sample) return null; // too few decisions to say anything
 
   const recommended = data.recommended_threshold;
   return (
@@ -47,8 +47,8 @@ export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null
             </>
           ) : (
             <>
-              no confidence level was right in {percent(data.target_precision)} of cases yet, so there is no
-              recommendation.
+              no confidence level was right in {percent(data.target_precision)} of at least {data.min_sample} decisions
+              yet, so there is no recommendation.
             </>
           )}{" "}
           This vocabulary accepts from <b>{threshold}</b>.

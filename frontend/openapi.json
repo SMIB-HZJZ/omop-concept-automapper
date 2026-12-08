@@ -1973,7 +1973,7 @@
           "mapping"
         ],
         "summary": "Calibration",
-        "description": "How often reviewers accepted suggestions per confidence level; the recommended threshold\nis the lowest confidence that keeps precision at or above the target.",
+        "description": "How often reviewers accepted suggestions per confidence level; the recommended threshold\nis the lowest confidence that keeps precision at or above the target, over at least\n``min_sample`` decisions from that confidence on.",
         "operationId": "calibration_api_suggestions_calibration_get",
         "security": [
           {
@@ -2005,8 +2005,19 @@
               "type": "number",
               "maximum": 1,
               "exclusiveMinimum": 0,
-              "default": 0.95,
+              "default": 0.99,
               "title": "Target Precision"
+            }
+          },
+          {
+            "name": "min_sample",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 100,
+              "title": "Min Sample"
             }
           }
         ],
@@ -3822,6 +3833,10 @@
             "type": "number",
             "title": "Target Precision"
           },
+          "min_sample": {
+            "type": "integer",
+            "title": "Min Sample"
+          },
           "recommended_threshold": {
             "anyOf": [
               {
@@ -3852,6 +3867,7 @@
         "required": [
           "decided",
           "target_precision",
+          "min_sample",
           "recommended_threshold",
           "levels",
           "methods"
@@ -7166,6 +7182,32 @@
               }
             ],
             "title": "Low Extra Count"
+          },
+          "low_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "below_threshold",
+                  "rejected"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Status"
+          },
+          "low_rejected_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Rejected By"
           },
           "flag": {
             "anyOf": [

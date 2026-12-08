@@ -11,7 +11,7 @@ CSV = (
 )
 
 
-def _suggest(rows):
+def _suggest(rows, vocabulary_id=70):
     with get_engine().begin() as conn:
         for name, confidence, status, method in rows:
             conn.execute(
@@ -19,10 +19,10 @@ def _suggest(rows):
                     """
                     INSERT INTO mapping_suggestion (source_id, concept_id, confidence, method, status)
                     SELECT source_id, 203, :c, :m, :s FROM source_concepts
-                    WHERE source_concept_name = :n AND source_vocabulary_id = 70
+                    WHERE source_concept_name = :n AND source_vocabulary_id = :v
                     """
                 ),
-                {"n": name, "c": confidence, "s": status, "m": method},
+                {"n": name, "c": confidence, "s": status, "m": method, "v": vocabulary_id},
             )
 
 
@@ -36,10 +36,18 @@ def test_calibration_recommends_a_threshold(client, admin_headers, user_headers,
             ("cal four", 7, "rejected", "auto_standard"),
         ]
     )
-    cal = client.get(
-        "/api/suggestions/calibration", params={"vocabulary_id": 70}, headers=user_headers
-    ).json()
-    assert cal["decided"] == 4 and cal["recommended_threshold"] == 9
+    url = "/api/suggestions/calibration"
+    # The defaults (99 %, at least 100 decisions) recommend nothing from 4 decisions
+    cal = client.get(url, params={"vocabulary_id": 70}, headers=user_headers).json()
+    assert cal["target_precision"] == 0.99 and cal["min_sample"] == 100
+    assert cal["decided"] == 4 and cal["recommended_threshold"] is None
+    # Precision alone would pick 9; with a sample of 2 it must also have 2 decisions from there on
+    params = {"vocabulary_id": 70, "target_precision": 0.95, "min_sample": 2}
+    cal = client.get(url, params=params, headers=user_headers).json()
+    assert cal["recommended_threshold"] == 9
+    params["min_sample"] = 3
+    cal = client.get(url, params=params, headers=user_headers).json()
+    assert cal["recommended_threshold"] is None
     assert [lv["precision_at_or_above"] for lv in cal["levels"]] == [1.0, 1.0, 2 / 3, 0.5]
     methods = {m["method"]: m["precision"] for m in cal["methods"]}
     assert methods == {"auto_code": 1.0, "auto_standard": 1 / 3}
@@ -356,3 +364,30 @@ def test_undo_keeps_an_older_pick_gone_when_the_newest_is_deprecated(
     finally:
         with get_engine().begin() as conn:
             conn.execute(text("DELETE FROM concept WHERE concept_id = 990002"))
+
+
+def test_a_rejected_pick_stays_on_the_term_list(
+    client, admin_headers, user_headers, loaded_vocabulary
+):
+    """Rejecting in Review sends the term back to the term list with the AI pick kept as a
+    hint, marked rejected and by whom; a newer pick replaces it."""
+    import_source_csv(client, admin_headers, 77, CSV.replace(b"cal", b"rej"))
+    _suggest([("rej one", 9, "pending", "auto_standard")], vocabulary_id=77)
+    queued = client.get("/api/source-vocabularies/77/suggestions", headers=user_headers).json()
+    resp = client.post(
+        "/api/suggestions/reject", json={"ids": [queued["items"][0]["id"]]}, headers=user_headers
+    )
+    assert resp.json()["count"] == 1
+
+    unmapped = client.get("/api/source-vocabularies/77/unmapped", headers=user_headers).json()
+    item = next(i for i in unmapped["items"] if i["source_concept_name"] == "rej one")
+    assert item["suggestion_id"] is None  # back among the terms to map
+    assert item["low_concept_id"] == 203 and item["low_confidence"] == 9
+    assert item["low_status"] == "rejected" and item["low_rejected_by"] == "mapper"
+
+    # A later auto-mapping pick under "review from" is the newer hint
+    _suggest([("rej one", 2, "below_threshold", "auto_standard")], vocabulary_id=77)
+    unmapped = client.get("/api/source-vocabularies/77/unmapped", headers=user_headers).json()
+    item = next(i for i in unmapped["items"] if i["source_concept_name"] == "rej one")
+    assert item["low_status"] == "below_threshold" and item["low_confidence"] == 2
+    assert item["low_rejected_by"] is None

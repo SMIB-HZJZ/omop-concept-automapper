@@ -404,11 +404,13 @@ def calibration(
     _: CurrentUser,
     session: SessionDep,
     vocabulary_id: int | None = Query(None),
-    target_precision: float = Query(0.95, gt=0, le=1),
+    target_precision: float = Query(suggestions.CALIBRATION_TARGET, gt=0, le=1),
+    min_sample: int = Query(suggestions.CALIBRATION_MIN_SAMPLE, ge=1),
 ):
     """How often reviewers accepted suggestions per confidence level; the recommended threshold
-    is the lowest confidence that keeps precision at or above the target."""
-    return suggestions.calibration(session, vocabulary_id, target_precision)
+    is the lowest confidence that keeps precision at or above the target, over at least
+    ``min_sample`` decisions from that confidence on."""
+    return suggestions.calibration(session, vocabulary_id, target_precision, min_sample)
 
 
 @router.get("/source-vocabularies/{vocabulary_id}/suggestions", response_model=SuggestionPage)

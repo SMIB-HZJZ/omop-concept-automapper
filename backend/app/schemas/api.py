@@ -318,11 +318,13 @@ class UnmappedItem(BaseModel):
     suggestion_concept_id: int | None = None
     suggestion_confidence: int | None = None
     suggestion_id: int | None = None
-    # The latest auto-mapping pick under the confidence threshold (not queued for review)
+    # The latest AI pick not waiting in Review: under "review from", or rejected in Review
     low_concept_id: int | None = None
     low_concept_name: str | None = None
     low_confidence: int | None = None
     low_extra_count: int | None = None
+    low_status: Literal["below_threshold", "rejected"] | None = None
+    low_rejected_by: str | None = None
     flag: Literal["unmappable", "question"] | None = None
     flag_note: str | None = None
     flagged_by: str | None = None
@@ -676,6 +678,8 @@ class CalibrationMethod(BaseModel):
 class Calibration(BaseModel):
     decided: int
     target_precision: float
+    # Decisions needed from the recommended confidence on
+    min_sample: int
     recommended_threshold: int | None
     levels: list[CalibrationLevel]
     methods: list[CalibrationMethod]

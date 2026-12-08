@@ -13,42 +13,67 @@ import { methodLabel } from "@/lib/methods";
 
 export type DetailPosition = { id: number; index: number };
 
+/** What happened to a suggestion while the window was open; "gone" when someone else decided it
+ * meanwhile (nothing changed) */
+export type Decided = "accept" | "reject" | "gone";
+
+const DECIDED_LABEL: Record<Decided, { text: string; className: string }> = {
+  accept: { text: "Accepted", className: "border-success/40 bg-success/10 text-success" },
+  reject: {
+    text: "Rejected: the term is back on the term list, with this pick as a hint",
+    className: "border-destructive/30 bg-destructive/10 text-destructive",
+  },
+  gone: { text: "No longer waiting in Review (decided meanwhile)", className: "bg-muted text-muted-foreground" },
+};
+
 /** One suggestion in full (long source terms and reasons are cut in the table), with accept and
- * reject, and J/K or ←/→ to move through the page without closing. */
+ * reject, and J/K or ←/→ to move without closing. It works on the page as it was when opened, so
+ * the count and order stay put while you decide; decided ones stay, marked. */
 export function SuggestionDetail({
   items,
+  decided,
   position,
   onPositionChange,
   onClose,
   onDecide,
+  onContinue,
+  moreWaiting,
   busy,
   pending,
   threshold,
 }: {
   items: Suggestion[];
+  decided: Record<number, Decided>;
   position: DetailPosition | null;
   onPositionChange: (position: DetailPosition) => void;
-  onClose: (index: number) => void;
+  onClose: (id: number) => void;
   onDecide: (kind: "accept" | "reject", id: number) => void;
+  /** Load the suggestions now waiting on the page, once all shown here are decided */
+  onContinue: () => void;
+  /** How many suggestions are waiting in all (the whole queue, not just this page) */
+  moreWaiting: number;
   busy: boolean;
   pending: boolean;
   /** The vocabulary's "accept from", marked on the meter */
   threshold: number;
 }) {
-  // A decided suggestion leaves the list; the one that took its place is shown
   const found = position ? items.findIndex((s) => s.id === position.id) : -1;
   const index = found >= 0 ? found : Math.min(position?.index ?? 0, items.length - 1);
   const s = position && index >= 0 ? items[index] : undefined;
+  const done = items.filter((x) => decided[x.id]).length;
+  const state = s ? decided[s.id] : undefined;
+  const allDone = items.length > 0 && done === items.length;
 
   const go = (to: number) => {
     if (to >= 0 && to < items.length) onPositionChange({ id: items[to].id, index: to });
   };
   const decide = (kind: "accept" | "reject") => {
-    if (!s || busy) return;
+    if (!s || busy || state) return;
     onDecide(kind, s.id);
-    // Move on right away; the decided one disappears when the list reloads
-    const next = items[index + 1];
-    onPositionChange(next ? { id: next.id, index } : { id: s.id, index });
+    // Move on to the next one still undecided (after this one, else before it)
+    const rest = [...items.slice(index + 1), ...items.slice(0, index)];
+    const next = rest.find((x) => !decided[x.id] && x.id !== s.id);
+    if (next) onPositionChange({ id: next.id, index: items.indexOf(next) });
   };
   // Capture phase: concept links inside stop their key events from bubbling
   const onKeyDown = (e: KeyboardEvent) => {
@@ -62,12 +87,18 @@ export function SuggestionDetail({
   };
 
   return (
-    <Dialog open={!!s} onOpenChange={(open) => !open && onClose(Math.max(index, 0))}>
+    <Dialog open={!!s} onOpenChange={(open) => !open && s && onClose(s.id)}>
       {s && (
         <DialogContent className="sm:max-w-2xl" onKeyDownCapture={onKeyDown}>
           <DialogHeader>
             <DialogDescription>
               Suggestion {index + 1} of {items.length} on this page
+              {pending && (
+                <>
+                  {" "}
+                  · {done} decided · {moreWaiting.toLocaleString()} waiting in all
+                </>
+              )}
             </DialogDescription>
             <DialogTitle className="text-lg leading-snug break-words whitespace-pre-wrap">
               {s.source_concept_name}
@@ -78,6 +109,11 @@ export function SuggestionDetail({
             </div>
           </DialogHeader>
 
+          {state && (
+            <div className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${DECIDED_LABEL[state].className}`}>
+              {DECIDED_LABEL[state].text}
+            </div>
+          )}
           <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
             <section className="rounded-xl border p-3">
               <div className="text-muted-foreground mb-1 text-xs font-medium tracking-wide uppercase">
@@ -137,15 +173,26 @@ export function SuggestionDetail({
             <Button variant="outline" size="sm" disabled={index >= items.length - 1} onClick={() => go(index + 1)}>
               Next <ChevronRight />
             </Button>
-            {pending && (
-              <div className="ml-auto flex gap-2">
-                <Button variant="outline" disabled={busy} onClick={() => decide("reject")} title="Reject (R)">
-                  <X /> Reject
-                </Button>
-                <Button variant="cta" disabled={busy} onClick={() => decide("accept")} title="Accept (A)">
-                  <Check /> Accept
-                </Button>
-              </div>
+            {pending && allDone ? (
+              <Button className="ml-auto" variant="cta" disabled={busy || moreWaiting === 0} onClick={onContinue}>
+                {moreWaiting === 0 ? "All decided" : "Continue with the next suggestions"} <ChevronRight />
+              </Button>
+            ) : (
+              pending && (
+                <div className="ml-auto flex gap-2">
+                  <Button
+                    variant="outline"
+                    disabled={busy || !!state}
+                    onClick={() => decide("reject")}
+                    title="Reject (R)"
+                  >
+                    <X /> Reject
+                  </Button>
+                  <Button variant="cta" disabled={busy || !!state} onClick={() => decide("accept")} title="Accept (A)">
+                    <Check /> Accept
+                  </Button>
+                </div>
+              )
             )}
           </div>
           <p className="text-muted-foreground -mt-2 text-[11px]">

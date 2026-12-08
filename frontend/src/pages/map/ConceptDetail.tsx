@@ -325,9 +325,10 @@ export function ConceptDetail({
     sort: "newest",
   });
   const waiting = concept.suggestion_id ? (waitingQuery.data?.items[0] ?? null) : null;
-  // The latest auto-mapping pick under the threshold (not queued): shown as a hint, not pre-ticked
+  // The latest AI pick not waiting in Review (under "review from", or rejected there): shown as a
+  // hint, not pre-ticked
   const lowQuery = useSuggestions(concept.low_concept_id && !concept.suggestion_id ? vocabularyId : null, {
-    status: "below_threshold",
+    status: concept.low_status === "rejected" ? "rejected" : "below_threshold",
     source_id: concept.source_id,
     page: 1,
     per_page: 1,
@@ -364,6 +365,29 @@ export function ConceptDetail({
   }, [waiting]);
 
   const addConcept = (c: ConceptLike) => setSelected((prev) => new Map(prev).set(c.concept_id, c));
+
+  // The concept window (hierarchy, related concepts) can add a concept to this mapping. Locked
+  // "only these" domains or vocabularies hold there too, as in the search
+  const { setPicker } = useConceptModal();
+  const pickerState = useRef({ addConcept, filtersLocked, domainMode, domains, vocabularies });
+  useEffect(() => {
+    pickerState.current = { addConcept, filtersLocked, domainMode, domains, vocabularies };
+  });
+  useEffect(() => {
+    setPicker({
+      pick: (c) => pickerState.current.addConcept(c),
+      blocked: (c) => {
+        const p = pickerState.current;
+        if (!p.filtersLocked || p.domainMode !== "restrict") return null;
+        if (p.domains.length && !p.domains.includes(c.domain_id))
+          return `Outside the target domains set for this vocabulary (${p.domains.join(", ")})`;
+        if (p.vocabularies.length && !p.vocabularies.includes(c.vocabulary_id))
+          return `Outside the target vocabularies set for this vocabulary (${p.vocabularies.join(", ")})`;
+        return null;
+      },
+    });
+    return () => setPicker(null);
+  }, [setPicker]);
   const removeConcept = (id: number) =>
     setSelected((prev) => {
       const next = new Map(prev);

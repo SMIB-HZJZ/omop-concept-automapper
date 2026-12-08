@@ -158,12 +158,19 @@ def get_unmapped(
         "FROM source_concepts sc"
         f" LEFT JOIN mapping_suggestion ms ON ms.source_id = sc.source_id AND {in_review()}"
     )
-    # The latest auto-mapping pick that stays under the threshold (not in the review queue)
+    # The latest AI pick not waiting in Review: one under "review from", or one rejected in
+    # Review (kept as a hint, marked rejected). Picks a manual mapping decided are not shown:
+    # their term is mapped, or Undo has put the pick back
     low_join = (
-        " LEFT JOIN mapping_suggestion low"
-        " ON low.source_id = sc.source_id AND low.status = 'below_threshold'"
-        f" AND NOT {in_review('low')}"
+        " LEFT JOIN LATERAL ("
+        " SELECT l.concept_id, l.confidence, l.extra_concept_ids, l.status, l.decided_by"
+        " FROM mapping_suggestion l"
+        f" WHERE l.source_id = sc.source_id AND ((l.status = 'below_threshold' AND NOT {in_review('l')})"
+        " OR (l.status = 'rejected' AND l.prior_status IS NULL))"
+        " ORDER BY l.created_at DESC, l.id DESC LIMIT 1"
+        " ) low ON TRUE"
         " LEFT JOIN concept lc ON lc.concept_id = low.concept_id"
+        " LEFT JOIN app_user lu ON lu.id = low.decided_by"
     )
     total = session.execute(text(f"SELECT COUNT(*) {joins} WHERE {where}"), params).scalar_one()
     flagged = session.execute(
@@ -198,6 +205,7 @@ def get_unmapped(
                    low.concept_id AS low_concept_id, lc.concept_name AS low_concept_name,
                    low.confidence AS low_confidence,
                    cardinality(low.extra_concept_ids) AS low_extra_count,
+                   low.status AS low_status, lu.username AS low_rejected_by,
                    sc.flag, sc.flag_note, sc.flagged_at, u.username AS flagged_by,
                    sc.drug_structure, sc.source_description
             {joins}{low_join}

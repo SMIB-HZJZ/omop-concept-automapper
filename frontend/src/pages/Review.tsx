@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CalibrationPanel } from "./review/CalibrationPanel";
 import { ConfidenceMeter } from "./review/ConfidenceMeter";
-import { SuggestionDetail, type DetailPosition } from "./review/SuggestionDetail";
+import { SuggestionDetail, type Decided, type DetailPosition } from "./review/SuggestionDetail";
 import { ConceptLink } from "@/components/ConceptLink";
 import { MatchTypeBadge } from "@/components/MatchTypeBadge";
 import { Rationale } from "@/components/Rationale";
@@ -72,14 +72,18 @@ export function ReviewPage() {
   const decide = (
     kind: "accept" | "reject",
     body: { ids?: number[]; vocabulary_id?: number; min_confidence?: number },
+    /** Called with the number decided, or null when nothing was sent or it failed */
+    after?: (count: number | null) => void,
   ) => {
     if (kind === "accept" && locked) {
       toast.error("This vocabulary is released and locked. Start the next release on Verify & publish first.");
+      after?.(null);
       return;
     }
     const mutation = kind === "accept" ? accept : reject;
     mutation.mutate(body, {
       onSuccess: (result) => {
+        after?.(result.count);
         if (result.count === 0)
           // Nothing at that level, decided by a colleague meanwhile, or no longer waiting (the
           // threshold was raised)
@@ -87,18 +91,35 @@ export function ReviewPage() {
         else toast.success(`${kind === "accept" ? "Accepted" : "Rejected"} ${result.count} suggestion(s)`);
         setSelected([]);
       },
-      onError: (e) => toast.error(errorMessage(e)),
+      onError: (e) => {
+        after?.(null);
+        toast.error(errorMessage(e));
+      },
     });
   };
 
   // Keyboard review: J/K or ↓/↑ move the cursor row, A accepts it, R rejects it, X ticks it
   const items = useMemo(() => data?.items ?? [], [data]);
   const [cursor, setCursor] = useState(0);
-  // The suggestion open in the details window (by id, with its row as a fallback)
+  // The suggestion open in the details window (by id, with its row as a fallback). The window works
+  // on the page as it was when opened, so its count and order stay put while the list reloads
   const [detail, setDetail] = useState<DetailPosition | null>(null);
+  const [snapshot, setSnapshot] = useState<{ items: Suggestion[]; decided: Record<number, Decided> }>({
+    items: [],
+    decided: {},
+  });
+  const markDecided = (id: number, state: Decided | null) =>
+    setSnapshot((prev) => {
+      const decided = { ...prev.decided };
+      if (state) decided[id] = state;
+      else delete decided[id];
+      return { ...prev, decided };
+    });
   const openDetail = (id: number) => {
     const index = items.findIndex((s) => s.id === id);
-    if (index >= 0) setDetail({ id, index });
+    if (index < 0) return;
+    setSnapshot({ items, decided: {} });
+    setDetail({ id, index });
   };
   const openDetailRef = useRef(openDetail);
   useEffect(() => {
@@ -303,7 +324,7 @@ export function ReviewPage() {
         icon={ListChecks}
         step={3}
         title="Review AI suggestions"
-        description="Check what the AI proposed. Accepted suggestions become mappings; rejected ones go back to the terms still to map."
+        description="Check what the AI proposed. Accepted suggestions become mappings; rejected ones go back to the terms still to map, with the AI pick kept there as a hint."
       />
       <VocabularySelector selection={selection} />
       <CalibrationPanel vocabularyId={vocabularyId} />
@@ -457,14 +478,36 @@ export function ReviewPage() {
                 maxHeight="40rem"
               />
               <SuggestionDetail
-                items={items}
+                items={snapshot.items}
+                decided={snapshot.decided}
                 position={detail}
                 onPositionChange={setDetail}
-                onClose={(index) => {
+                onClose={(id) => {
                   setDetail(null);
-                  setCursor(index);
+                  setCursor(
+                    Math.max(
+                      0,
+                      items.findIndex((s) => s.id === id),
+                    ),
+                  );
                 }}
-                onDecide={(kind, id) => decide(kind, { ids: [id] })}
+                onDecide={(kind, id) => {
+                  markDecided(id, kind);
+                  decide(kind, { ids: [id] }, (count) =>
+                    markDecided(id, count === null ? null : count ? kind : "gone"),
+                  );
+                }}
+                onContinue={() => {
+                  // The page as it is now, without what was just decided (in case it has not reloaded yet)
+                  const fresh = items.filter((s) => !snapshot.decided[s.id]);
+                  if (fresh.length === 0) {
+                    setDetail(null);
+                    return;
+                  }
+                  setSnapshot({ items: fresh, decided: {} });
+                  setDetail({ id: fresh[0].id, index: 0 });
+                }}
+                moreWaiting={data?.total ?? 0}
                 busy={busy}
                 pending={pending}
                 threshold={threshold}

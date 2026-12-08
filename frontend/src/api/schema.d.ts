@@ -689,7 +689,8 @@ export interface paths {
         /**
          * Calibration
          * @description How often reviewers accepted suggestions per confidence level; the recommended threshold
-         *     is the lowest confidence that keeps precision at or above the target.
+         *     is the lowest confidence that keeps precision at or above the target, over at least
+         *     ``min_sample`` decisions from that confidence on.
          */
         get: operations["calibration_api_suggestions_calibration_get"];
         put?: never;
@@ -1285,6 +1286,8 @@ export interface components {
             decided: number;
             /** Target Precision */
             target_precision: number;
+            /** Min Sample */
+            min_sample: number;
             /** Recommended Threshold */
             recommended_threshold: number | null;
             /** Levels */
@@ -2376,6 +2379,10 @@ export interface components {
             low_confidence?: number | null;
             /** Low Extra Count */
             low_extra_count?: number | null;
+            /** Low Status */
+            low_status?: ("below_threshold" | "rejected") | null;
+            /** Low Rejected By */
+            low_rejected_by?: string | null;
             /** Flag */
             flag?: ("unmappable" | "question") | null;
             /** Flag Note */
@@ -4058,6 +4065,7 @@ export interface operations {
             query?: {
                 vocabulary_id?: number | null;
                 target_precision?: number;
+                min_sample?: number;
             };
             header?: never;
             path?: never;
