@@ -506,12 +506,10 @@ export function ReviewPage() {
                 onPositionChange={setDetail}
                 onClose={(id) => {
                   setDetail(null);
-                  setCursor(
-                    Math.max(
-                      0,
-                      items.findIndex((s) => s.id === id),
-                    ),
-                  );
+                  // The row it was on; if it was decided and has left the list, the row that took its place
+                  const at = items.findIndex((s) => s.id === id);
+                  const was = snapshot.items.findIndex((s) => s.id === id);
+                  setCursor(at >= 0 ? at : Math.max(0, Math.min(was, items.length - 1)));
                 }}
                 onDecide={(kind, id) => {
                   markDecided(id, kind);
@@ -520,14 +518,22 @@ export function ReviewPage() {
                   );
                 }}
                 onContinue={() => {
-                  // The page as it is now, without what was just decided (in case it has not reloaded yet)
-                  const fresh = items.filter((s) => !snapshot.decided[s.id]);
-                  if (fresh.length === 0) {
-                    setDetail(null);
-                    return;
-                  }
-                  setSnapshot({ items: fresh, decided: {} });
-                  setDetail({ id: fresh[0].id, index: 0 });
+                  // The page as it is now, without what was just decided
+                  const start = (list: Suggestion[]) => {
+                    const fresh = list.filter((s) => !snapshot.decided[s.id]);
+                    if (fresh.length === 0) return false;
+                    setSnapshot({ items: fresh, decided: {} });
+                    setDetail({ id: fresh[0].id, index: 0 });
+                    return true;
+                  };
+                  if (start(items)) return;
+                  // Not reloaded yet: load it now, and close only if nothing is left
+                  void suggestions.refetch().then((r) => {
+                    if (!start(r.data?.items ?? [])) {
+                      setDetail(null);
+                      setCursor(0);
+                    }
+                  });
                 }}
                 moreWaiting={data?.total ?? 0}
                 busy={busy}

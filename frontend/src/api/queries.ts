@@ -201,6 +201,7 @@ export const useMappingStats = (id: number | null) =>
 export type SuggestionFilters = {
   status: "pending" | "accepted" | "rejected" | "below_threshold";
   source_id?: number;
+  suggestion_id?: number;
   min_confidence?: number;
   page: number;
   per_page: number;

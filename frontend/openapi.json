@@ -2146,6 +2146,24 @@
               "title": "Source Id"
             },
             "description": "Only this source term's suggestions"
+          },
+          {
+            "name": "suggestion_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this suggestion",
+              "title": "Suggestion Id"
+            },
+            "description": "Only this suggestion"
           }
         ],
         "responses": {
@@ -7182,6 +7200,17 @@
               }
             ],
             "title": "Low Extra Count"
+          },
+          "low_suggestion_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Suggestion Id"
           },
           "low_status": {
             "anyOf": [

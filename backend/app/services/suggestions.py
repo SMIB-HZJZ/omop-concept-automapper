@@ -12,7 +12,7 @@ SORTS = {
     "confidence_desc": "ms.confidence DESC, sc.freq DESC NULLS LAST",
     "confidence_asc": "ms.confidence ASC, sc.freq DESC NULLS LAST",
     "freq_desc": "sc.freq DESC NULLS LAST, ms.confidence DESC",
-    "newest": "ms.created_at DESC",
+    "newest": "ms.created_at DESC, ms.id DESC",
     # Most patient records affected by the least certain decisions first
     "priority": "COALESCE(sc.freq, 1) * (11 - ms.confidence) DESC, sc.freq DESC NULLS LAST",
 }
@@ -28,6 +28,7 @@ def list_suggestions(
     per_page: int = 50,
     sort: str = "confidence_desc",
     source_id: int | None = None,
+    suggestion_id: int | None = None,
 ) -> dict:
     # Waiting in Review and below the threshold follow the vocabulary's current threshold
     if status == "pending":
@@ -43,6 +44,9 @@ def list_suggestions(
     if source_id is not None:
         where += " AND ms.source_id = :sid"
         params["sid"] = source_id
+    if suggestion_id is not None:
+        where += " AND ms.id = :mid"
+        params["mid"] = suggestion_id
     if min_confidence is not None:
         where += " AND ms.confidence >= :minc"
         params["minc"] = min_confidence

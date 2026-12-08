@@ -330,6 +330,8 @@ export function ConceptDetail({
   const lowQuery = useSuggestions(concept.low_concept_id && !concept.suggestion_id ? vocabularyId : null, {
     status: concept.low_status === "rejected" ? "rejected" : "below_threshold",
     source_id: concept.source_id,
+    // Exactly the pick the term list shows
+    suggestion_id: concept.low_suggestion_id ?? undefined,
     page: 1,
     per_page: 1,
     sort: "newest",

@@ -323,6 +323,7 @@ class UnmappedItem(BaseModel):
     low_concept_name: str | None = None
     low_confidence: int | None = None
     low_extra_count: int | None = None
+    low_suggestion_id: int | None = None
     low_status: Literal["below_threshold", "rejected"] | None = None
     low_rejected_by: str | None = None
     flag: Literal["unmappable", "question"] | None = None

@@ -2379,6 +2379,8 @@ export interface components {
             low_confidence?: number | null;
             /** Low Extra Count */
             low_extra_count?: number | null;
+            /** Low Suggestion Id */
+            low_suggestion_id?: number | null;
             /** Low Status */
             low_status?: ("below_threshold" | "rejected") | null;
             /** Low Rejected By */
@@ -4103,6 +4105,8 @@ export interface operations {
                 sort?: string;
                 /** @description Only this source term's suggestions */
                 source_id?: number | null;
+                /** @description Only this suggestion */
+                suggestion_id?: number | null;
             };
             header?: never;
             path: {

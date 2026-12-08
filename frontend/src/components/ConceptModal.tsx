@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { ConceptModalContext, notMappable, type ConceptPicker, type OpenConceptOptions } from "@/hooks/useConceptModal";
 
 /** Adding a concept to the mapping being edited, when the Map panel offers it */
@@ -394,19 +395,18 @@ function PickButton({
   const reason = pick.reason(concept);
   const label = `Map to ${concept.concept_name}`;
   return (
-    // A disabled button shows no title: the wrapper carries the reason
-    <span className={className} title={reason ?? label}>
-      <Button
-        variant="outline"
-        size={compact ? "icon-sm" : "sm"}
-        className={compact ? undefined : "gap-1.5"}
-        disabled={!!reason}
-        aria-label={compact ? label : undefined}
-        onClick={() => pick.pick(concept)}
-      >
-        <Plus /> {compact ? null : "Map to this"}
-      </Button>
-    </span>
+    // Not disabled, so keyboard and screen-reader users can reach it and hear why it cannot be used
+    <Button
+      variant="outline"
+      size={compact ? "icon-sm" : "sm"}
+      className={cn(compact ? undefined : "gap-1.5", reason && "cursor-not-allowed opacity-50", className)}
+      aria-disabled={!!reason}
+      aria-label={reason ? `${label}: not possible. ${reason}` : compact ? label : undefined}
+      title={reason ?? label}
+      onClick={() => (reason ? toast.info(reason) : pick.pick(concept))}
+    >
+      <Plus /> {compact ? null : "Map to this"}
+    </Button>
   );
 }
 

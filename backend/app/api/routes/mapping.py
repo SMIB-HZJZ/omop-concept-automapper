@@ -426,6 +426,7 @@ def list_suggestions(
     per_page: int = Query(50, ge=1, le=500),
     sort: str = Query("confidence_desc"),
     source_id: int | None = Query(None, description="Only this source term's suggestions"),
+    suggestion_id: int | None = Query(None, description="Only this suggestion"),
 ):
     return suggestions.list_suggestions(
         session,
@@ -436,6 +437,7 @@ def list_suggestions(
         per_page=per_page,
         sort=sort,
         source_id=source_id,
+        suggestion_id=suggestion_id,
     )
 
 

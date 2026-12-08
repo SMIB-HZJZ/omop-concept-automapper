@@ -384,6 +384,13 @@ def test_a_rejected_pick_stays_on_the_term_list(
     assert item["suggestion_id"] is None  # back among the terms to map
     assert item["low_concept_id"] == 203 and item["low_confidence"] == 9
     assert item["low_status"] == "rejected" and item["low_rejected_by"] == "mapper"
+    # The Map panel loads exactly that pick
+    pick = client.get(
+        "/api/source-vocabularies/77/suggestions",
+        params={"status": "rejected", "suggestion_id": item["low_suggestion_id"]},
+        headers=user_headers,
+    ).json()
+    assert pick["total"] == 1 and pick["items"][0]["decided_by"] == "mapper"
 
     # A later auto-mapping pick under "review from" is the newer hint
     _suggest([("rej one", 2, "below_threshold", "auto_standard")], vocabulary_id=77)

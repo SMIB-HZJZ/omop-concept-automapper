@@ -163,7 +163,7 @@ def get_unmapped(
     # their term is mapped, or Undo has put the pick back
     low_join = (
         " LEFT JOIN LATERAL ("
-        " SELECT l.concept_id, l.confidence, l.extra_concept_ids, l.status, l.decided_by"
+        " SELECT l.id, l.concept_id, l.confidence, l.extra_concept_ids, l.status, l.decided_by"
         " FROM mapping_suggestion l"
         f" WHERE l.source_id = sc.source_id AND ((l.status = 'below_threshold' AND NOT {in_review('l')})"
         " OR (l.status = 'rejected' AND l.prior_status IS NULL))"
@@ -205,7 +205,8 @@ def get_unmapped(
                    low.concept_id AS low_concept_id, lc.concept_name AS low_concept_name,
                    low.confidence AS low_confidence,
                    cardinality(low.extra_concept_ids) AS low_extra_count,
-                   low.status AS low_status, lu.username AS low_rejected_by,
+                   low.id AS low_suggestion_id, low.status AS low_status,
+                   lu.username AS low_rejected_by,
                    sc.flag, sc.flag_note, sc.flagged_at, u.username AS flagged_by,
                    sc.drug_structure, sc.source_description
             {joins}{low_join}
