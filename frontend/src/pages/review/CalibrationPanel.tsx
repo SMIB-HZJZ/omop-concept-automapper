@@ -14,7 +14,8 @@ const percent = (x: number | null | undefined) => (x == null ? "—" : `${Math.r
 
 /** How often AI picks were right per confidence level (accepted in Review, or confirmed / overridden by a
  * mapping made by hand in Map, also under the threshold), and the threshold that keeps
- * each confidence level from it up right in at least 99% of at least 100 decisions of its own. */
+ * each level from it up with at least 100 decisions right in at least 99% of them (levels with fewer judged
+ * together, from the top). */
 export function CalibrationPanel({ vocabularyId }: { vocabularyId: number | null }) {
   const { isAdmin } = useAuth();
   // The Review page's vocabulary (the same selection) and its threshold

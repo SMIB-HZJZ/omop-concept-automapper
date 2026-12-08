@@ -439,17 +439,18 @@ def test_calibration_judges_each_level_on_its_own(
 def test_calibration_thin_levels_cannot_be_outweighed_lower_down(
     client, admin_headers, user_headers, loaded_vocabulary
 ):
-    """A poor level with few decisions blocks every level under it, even when many good thin
-    levels further down would lift the group's share over the target."""
+    """A poor level with few decisions blocks every level under it, even when good thin levels
+    further down would lift the group's share over the target."""
     import_source_csv(client, admin_headers, 79, CSV.replace(b"cal", b"thn"))
+    url = "/api/suggestions/calibration"
+    params = {"vocabulary_id": 79, "target_precision": 0.99, "min_sample": 100}
+    # No full level sits right under 9: the thin group 9 + 7 would be 99 of 100 at level 4
     rows = (
-        [("thn one", 9, "rejected", "auto_standard")] * 2
-        + [("thn one", 8, "accepted", "auto_standard")] * 50
-        + [("thn one", 7, "accepted", "auto_standard")] * 45
-        + [("thn one", 4, "accepted", "auto_standard")] * 50
+        [("thn one", 9, "rejected", "auto_standard")]
+        + [("thn one", 7, "accepted", "auto_standard")] * 99
+        + [("thn one", 4, "accepted", "auto_standard")] * 100
     )
     _suggest(rows, vocabulary_id=79)
-    params = {"vocabulary_id": 79, "target_precision": 0.95, "min_sample": 50}
-    cal = client.get("/api/suggestions/calibration", params=params, headers=user_headers).json()
-    # 8 is held back by 9 (0 of 2); at 4 the thin group would be 45 of 47, but 9 still blocks
+    cal = client.get(url, params=params, headers=user_headers).json()
+    # (pooled with 7 at level 4 it would be 99 of 100, exactly the target)
     assert cal["recommended_threshold"] is None
