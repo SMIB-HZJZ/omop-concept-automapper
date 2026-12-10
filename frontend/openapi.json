@@ -1256,6 +1256,117 @@
               "title": "Flagged"
             },
             "description": "Only terms flagged with a question or a note"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "freq",
+                "source_value",
+                "source_concept_name",
+                "concept_name",
+                "concept_id",
+                "domain_id",
+                "match_type",
+                "mapped_by",
+                "mapped_at",
+                "method",
+                "confidence"
+              ],
+              "type": "string",
+              "default": "freq",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Order"
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "name": "match_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "\"none\": no match type",
+              "title": "Match Type"
+            },
+            "description": "\"none\": no match type"
+          },
+          {
+            "name": "mapped_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "\"none\": no user",
+              "title": "Mapped By"
+            },
+            "description": "\"none\": no user"
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "\"none\": no audit record",
+              "title": "Method"
+            },
+            "description": "\"none\": no audit record"
           }
         ],
         "responses": {
@@ -1265,6 +1376,54 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MappedPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/source-vocabularies/{vocabulary_id}/mapped/facets": {
+      "get": {
+        "tags": [
+          "source vocabularies"
+        ],
+        "summary": "Mapped Facets",
+        "description": "The values the mapped list can be filtered by, with their counts.",
+        "operationId": "mapped_facets_api_source_vocabularies__vocabulary_id__mapped_facets_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vocabulary_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Vocabulary Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappedFacets"
                 }
               }
             }
@@ -1672,6 +1831,54 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/source-concepts/{source_id}/mapping-details": {
+      "get": {
+        "tags": [
+          "mapping"
+        ],
+        "summary": "Mapping Details",
+        "description": "How a term got its mapping (Verify & publish): its concepts, the AI picks and decisions\nfor it, and the audit trail of mapping writes.",
+        "operationId": "mapping_details_api_source_concepts__source_id__mapping_details_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingDetails"
                 }
               }
             }
@@ -4436,6 +4643,460 @@
         ],
         "title": "CountResult"
       },
+      "DetailAudit": {
+        "properties": {
+          "audit_id": {
+            "type": "integer",
+            "title": "Audit Id"
+          },
+          "concept_id": {
+            "type": "integer",
+            "title": "Concept Id"
+          },
+          "concept_name": {
+            "type": "string",
+            "title": "Concept Name"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "pipeline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "match_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Type"
+          },
+          "target_domains": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Domains"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audit_id",
+          "concept_id",
+          "concept_name",
+          "method"
+        ],
+        "title": "DetailAudit"
+      },
+      "DetailConcept": {
+        "properties": {
+          "concept_id": {
+            "type": "integer",
+            "title": "Concept Id"
+          },
+          "concept_name": {
+            "type": "string",
+            "title": "Concept Name"
+          },
+          "domain_id": {
+            "type": "string",
+            "title": "Domain Id"
+          },
+          "vocabulary_id": {
+            "type": "string",
+            "title": "Vocabulary Id"
+          },
+          "concept_class_id": {
+            "type": "string",
+            "title": "Concept Class Id"
+          },
+          "concept_code": {
+            "type": "string",
+            "title": "Concept Code"
+          },
+          "standard_concept": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standard Concept"
+          },
+          "invalid_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalid Reason"
+          },
+          "match_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Type"
+          },
+          "mapped_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapped By"
+          },
+          "mapped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapped At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concept_id",
+          "concept_name",
+          "domain_id",
+          "vocabulary_id",
+          "concept_class_id",
+          "concept_code"
+        ],
+        "title": "DetailConcept"
+      },
+      "DetailSuggestion": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "concept_id": {
+            "type": "integer",
+            "title": "Concept Id"
+          },
+          "concept_name": {
+            "type": "string",
+            "title": "Concept Name"
+          },
+          "extra_concepts": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptBrief"
+            },
+            "type": "array",
+            "title": "Extra Concepts",
+            "default": []
+          },
+          "confidence": {
+            "type": "integer",
+            "title": "Confidence"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "pipeline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "decision_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Path"
+          },
+          "match_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Type"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "prior_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Status"
+          },
+          "target_domains": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Domains"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "concept_id",
+          "concept_name",
+          "confidence",
+          "method",
+          "status"
+        ],
+        "title": "DetailSuggestion"
+      },
+      "DetailTerm": {
+        "properties": {
+          "source_id": {
+            "type": "integer",
+            "title": "Source Id"
+          },
+          "source_value": {
+            "type": "string",
+            "title": "Source Value"
+          },
+          "source_concept_name": {
+            "type": "string",
+            "title": "Source Concept Name"
+          },
+          "source_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Description"
+          },
+          "freq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freq"
+          },
+          "vocabulary_id": {
+            "type": "integer",
+            "title": "Vocabulary Id"
+          },
+          "vocabulary_name": {
+            "type": "string",
+            "title": "Vocabulary Name"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag"
+          },
+          "flag_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag Note"
+          },
+          "flagged_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagged By"
+          },
+          "flagged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagged At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "source_value",
+          "source_concept_name",
+          "freq",
+          "vocabulary_id",
+          "vocabulary_name"
+        ],
+        "title": "DetailTerm"
+      },
       "DomainCount": {
         "properties": {
           "domain_id": {
@@ -4892,6 +5553,31 @@
         ],
         "title": "EmbeddingStatus"
       },
+      "FacetValue": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "FacetValue"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5020,6 +5706,46 @@
           "count"
         ],
         "title": "MapResult"
+      },
+      "MappedFacets": {
+        "properties": {
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array",
+            "title": "Domains"
+          },
+          "match_types": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array",
+            "title": "Match Types"
+          },
+          "mapped_by": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array",
+            "title": "Mapped By"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array",
+            "title": "Methods"
+          }
+        },
+        "type": "object",
+        "required": [
+          "domains",
+          "match_types",
+          "mapped_by",
+          "methods"
+        ],
+        "title": "MappedFacets"
       },
       "MappedPage": {
         "properties": {
@@ -5176,6 +5902,28 @@
               }
             ],
             "title": "Mapped At"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
           }
         },
         "type": "object",
@@ -5190,6 +5938,43 @@
           "freq"
         ],
         "title": "MappedRow"
+      },
+      "MappingDetails": {
+        "properties": {
+          "term": {
+            "$ref": "#/components/schemas/DetailTerm"
+          },
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/DetailConcept"
+            },
+            "type": "array",
+            "title": "Concepts"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/DetailSuggestion"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/DetailAudit"
+            },
+            "type": "array",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "concepts",
+          "suggestions",
+          "history"
+        ],
+        "title": "MappingDetails",
+        "description": "How a term got its mapping: its concepts, the AI picks for it and the audit trail."
       },
       "MappingStats": {
         "properties": {

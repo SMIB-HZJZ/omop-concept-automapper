@@ -1,4 +1,4 @@
-import type { components } from "./schema";
+import type { components, operations } from "./schema";
 
 type S = components["schemas"];
 
@@ -15,6 +15,11 @@ export type SourceVocabularyUpdate = S["SourceVocabularyUpdate"];
 export type UnmappedItem = S["UnmappedItem"];
 export type UnmappedPage = S["UnmappedPage"];
 export type MappedRow = S["MappedRow"];
+/** Sort keys of the mapped list (a parameter, so not among the schemas) */
+export type MappedSort = NonNullable<
+  NonNullable<operations["mapped_api_source_vocabularies__vocabulary_id__mapped_get"]["parameters"]["query"]>["sort"]
+>;
+export type MappingDetails = S["MappingDetails"];
 export type MappingStats = S["MappingStats"];
 export type ReleaseState = S["ReleaseState"];
 export type ReleaseInfo = S["ReleaseInfo"];

@@ -1,12 +1,12 @@
-import type { ColumnDef } from "@tanstack/react-table";
-import { ClipboardCheck, Download, Trash2, Unlink } from "lucide-react";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
+import { ClipboardCheck, Download, Trash2, Unlink, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/api/client";
-import { useDeleteVocabulary, useMapped, useMappingStats, useUnmap } from "@/api/queries";
-import type { MappedRow } from "@/api/types";
+import { useDeleteVocabulary, useMapped, useMappedFacets, useMappingStats, useUnmap } from "@/api/queries";
+import type { MappedRow, MappedSort } from "@/api/types";
 import { useAuth } from "@/auth/useAuth";
 import { ErrorAlert, PageHeader, StatCard } from "@/components/common";
 import { PageControls } from "@/components/Pagination";
@@ -23,45 +23,149 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatNumber } from "@/lib/format";
-import { ConceptLink } from "@/components/ConceptLink";
+import { MappingDetailsDialog } from "./commit/MappingDetails";
 import { MappingFlag } from "./commit/MappingFlag";
 import { ReleasePanel } from "./commit/ReleasePanel";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { methodLabel } from "@/lib/methods";
 
 const chartConfig = { count: { label: "Mappings", color: "var(--chart-1)" } } satisfies ChartConfig;
 
 const rowId = (row: MappedRow) => `${row.source_id}:${row.concept_id}`;
 
-const baseColumns: ColumnDef<MappedRow, unknown>[] = [
-  {
-    accessorKey: "source_value",
-    header: "Source code",
-    cell: ({ getValue }) => <span className="font-mono text-xs">{String(getValue())}</span>,
-  },
-  { accessorKey: "source_concept_name", header: "Source concept name" },
-  {
-    accessorKey: "concept_name",
-    header: "OMOP concept name",
-    cell: ({ row }) => <ConceptLink conceptId={row.original.concept_id}>{row.original.concept_name}</ConceptLink>,
-  },
-  { accessorKey: "concept_id", header: "Concept ID" },
-  { accessorKey: "domain_id", header: "Domain" },
-  {
-    accessorKey: "match_type",
-    header: "Match",
-    cell: ({ getValue }) => {
-      const value = getValue() as string | null;
-      if (!value) return <span className="text-muted-foreground">—</span>;
-      return value === "exact" ? value : <span className="text-amber-700 dark:text-amber-400">{value}</span>;
+const dash = <span className="text-muted-foreground">—</span>;
+
+function columnsFor(openDetails: (row: MappedRow) => void): ColumnDef<MappedRow, unknown>[] {
+  return [
+    {
+      id: "source_value",
+      accessorKey: "source_value",
+      header: "Source code",
+      cell: ({ getValue }) => <span className="font-mono text-xs">{String(getValue())}</span>,
     },
-  },
-  {
-    accessorKey: "freq",
-    header: "Freq",
-    cell: ({ getValue }) => (getValue() as number | null)?.toLocaleString() ?? "—",
-  },
-  { accessorKey: "mapped_by", header: "Mapped by", cell: ({ getValue }) => (getValue() as string | null) ?? "—" },
-];
+    { id: "source_concept_name", accessorKey: "source_concept_name", header: "Source concept name" },
+    {
+      id: "concept_name",
+      accessorKey: "concept_name",
+      header: "OMOP concept name",
+      cell: ({ row }) => (
+        <button
+          type="button"
+          className="decoration-primary/40 hover:text-primary cursor-pointer text-left underline decoration-dotted underline-offset-4 transition-colors hover:decoration-solid"
+          title="How this term was mapped"
+          onClick={(e) => {
+            e.stopPropagation();
+            openDetails(row.original);
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          {row.original.concept_name}
+        </button>
+      ),
+    },
+    { id: "concept_id", accessorKey: "concept_id", header: "Concept ID" },
+    { id: "domain_id", accessorKey: "domain_id", header: "Domain" },
+    {
+      id: "match_type",
+      accessorKey: "match_type",
+      header: "Match",
+      cell: ({ getValue }) => {
+        const value = getValue() as string | null;
+        if (!value) return dash;
+        return value === "exact" ? value : <span className="text-amber-700 dark:text-amber-400">{value}</span>;
+      },
+    },
+    {
+      id: "method",
+      accessorKey: "method",
+      header: "How",
+      cell: ({ getValue }) => {
+        const value = getValue() as string | null;
+        return value ? methodLabel(value) : <span className="text-muted-foreground">Imported</span>;
+      },
+    },
+    {
+      id: "confidence",
+      accessorKey: "confidence",
+      header: "Conf.",
+      cell: ({ getValue }) => {
+        const value = getValue() as number | null;
+        return value == null ? dash : <span className="tabular-nums">{value}</span>;
+      },
+    },
+    {
+      id: "freq",
+      accessorKey: "freq",
+      header: "Freq",
+      cell: ({ getValue }) => (getValue() as number | null)?.toLocaleString() ?? "—",
+    },
+    {
+      id: "mapped_by",
+      accessorKey: "mapped_by",
+      header: "Mapped by",
+      cell: ({ getValue }) => (getValue() as string | null) ?? "—",
+    },
+  ];
+}
+
+const ALL = "all";
+const NONE = "none";
+
+type Filters = { domain: string; match_type: string; mapped_by: string; method: string };
+const NO_FILTERS: Filters = { domain: ALL, match_type: ALL, mapped_by: ALL, method: ALL };
+
+const SORT_LABEL: Record<MappedSort, string> = {
+  freq: "frequency",
+  source_value: "source code",
+  source_concept_name: "source concept name",
+  concept_name: "OMOP concept name",
+  concept_id: "concept ID",
+  domain_id: "domain",
+  match_type: "match",
+  mapped_by: "mapped by",
+  mapped_at: "mapping date",
+  method: "how it was mapped",
+  confidence: "confidence",
+};
+
+/** One filter of the mapped list: "All", then each value with its number of mappings. */
+function FacetFilter({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+  noneLabel,
+  format = (v) => v,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value?: string | null; count: number }[] | undefined;
+  noneLabel: string;
+  format?: (value: string) => string;
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id} className="w-44">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>All</SelectItem>
+          {(options ?? []).map((o) => (
+            <SelectItem key={o.value ?? NONE} value={o.value ?? NONE}>
+              {o.value ? format(o.value) : noneLabel} ({o.count.toLocaleString()})
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
 
 function MappedTable({
   vocabularyId,
@@ -77,14 +181,38 @@ function MappedTable({
   const [query, setQuery] = useState("");
   const q = useDebounce(query.trim(), 400);
   const [flaggedOnly, setFlaggedOnly] = useState(false);
-  const mapped = useMapped(vocabularyId, page, perPage, q, flaggedOnly);
+  // Sorted on the server, as the list is paged; none chosen: by frequency, highest first
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [detailsFor, setDetailsFor] = useState<number | null>(null);
+  const sort = sorting[0];
+  const pick = (value: string) => (value === ALL ? undefined : value);
+  const mapped = useMapped(vocabularyId, {
+    page,
+    perPage,
+    q,
+    flagged: flaggedOnly,
+    sort: (sort?.id as MappedSort | undefined) ?? "freq",
+    order: sort && !sort.desc ? "asc" : "desc",
+    domain: pick(filters.domain),
+    match_type: pick(filters.match_type),
+    mapped_by: pick(filters.mapped_by),
+    method: pick(filters.method),
+  });
+  const facets = useMappedFacets(vocabularyId);
+  const filtered = Object.values(filters).some((v) => v !== ALL);
+  const setFilter = (key: keyof Filters) => (value: string) => {
+    setFilters((f) => ({ ...f, [key]: value }));
+    setPage(1);
+  };
   const columns = useMemo<ColumnDef<MappedRow, unknown>[]>(
     () => [
-      ...baseColumns,
+      ...columnsFor((row) => setDetailsFor(row.source_id)),
       {
         id: "flag",
         header: "",
         size: 48,
+        enableSorting: false,
         cell: ({ row }) => <MappingFlag row={row.original} vocabularyId={vocabularyId} />,
       },
     ],
@@ -133,6 +261,52 @@ function MappedTable({
             Mappings with a question
           </Label>
         </div>
+        <FacetFilter
+          id="mapped-domain"
+          label="Domain"
+          value={filters.domain}
+          onChange={setFilter("domain")}
+          options={facets.data?.domains}
+          noneLabel="None"
+        />
+        <FacetFilter
+          id="mapped-match"
+          label="Match"
+          value={filters.match_type}
+          onChange={setFilter("match_type")}
+          options={facets.data?.match_types}
+          noneLabel="Not given"
+        />
+        <FacetFilter
+          id="mapped-method"
+          label="How"
+          value={filters.method}
+          onChange={setFilter("method")}
+          options={facets.data?.methods}
+          noneLabel="Imported"
+          format={methodLabel}
+        />
+        <FacetFilter
+          id="mapped-by"
+          label="Mapped by"
+          value={filters.mapped_by}
+          onChange={setFilter("mapped_by")}
+          options={facets.data?.mapped_by}
+          noneLabel="No user (automatic)"
+        />
+        {filtered && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-9"
+            onClick={() => {
+              setFilters(NO_FILTERS);
+              setPage(1);
+            }}
+          >
+            <X /> Clear filters
+          </Button>
+        )}
         <PageControls
           idPrefix="mapped"
           page={data?.page ?? page}
@@ -145,8 +319,12 @@ function MappedTable({
       </div>
       <ErrorAlert error={mapped.error} title="Could not load mappings" />
       <div className="text-muted-foreground text-xs">
-        Showing {formatNumber(data?.items.length)} of {formatNumber(data?.total)} mappings{q ? ` matching "${q}"` : ""},
-        sorted by frequency
+        Showing {formatNumber(data?.items.length)} of {formatNumber(data?.total)} mappings{q ? ` matching "${q}"` : ""}
+        {filtered ? " (filtered)" : ""}, sorted by{" "}
+        {sort
+          ? `${SORT_LABEL[sort.id as MappedSort] ?? sort.id} (${sort.desc ? "descending" : "ascending"})`
+          : "frequency"}
+        . Click a column header to sort, and an OMOP concept name to see how the term was mapped.
         {selected.length > 0 && ` · ${selectedSources.length} source concept(s) selected (kept across pages)`}
       </div>
       <DataTable
@@ -159,17 +337,24 @@ function MappedTable({
           // Keep selections made on other pages
           setSelected((prev) => [...prev.filter((id) => !(data?.items ?? []).some((r) => rowId(r) === id)), ...ids])
         }
-        sortable={false}
+        sorting={sorting}
+        onSortingChange={(next) => {
+          setSorting(next);
+          setPage(1);
+        }}
         isLoading={mapped.isLoading}
         emptyText={
-          flaggedOnly
-            ? "No mapped term has an open question. Unmapped terms someone flagged are under Map concepts → Flagged."
-            : q
-              ? "No mappings match your search."
-              : "No mapped concepts found for this vocabulary."
+          filtered
+            ? "No mappings match these filters."
+            : flaggedOnly
+              ? "No mapped term has an open question. Unmapped terms someone flagged are under Map concepts → Flagged."
+              : q
+                ? "No mappings match your search."
+                : "No mapped concepts found for this vocabulary."
         }
         maxHeight="36rem"
       />
+      <MappingDetailsDialog vocabularyId={vocabularyId} sourceId={detailsFor} onClose={() => setDetailsFor(null)} />
       {actions(
         <Button
           variant="secondary"

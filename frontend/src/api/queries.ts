@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 
 import { api, ApiError, unwrap } from "./client";
-import type { ConfigUpdate, DrugStructure, MatchType, SearchRequest, SuggestRequest } from "./types";
+import type { ConfigUpdate, DrugStructure, MappedSort, MatchType, SearchRequest, SuggestRequest } from "./types";
 
 /** Query keys. Everything about one source vocabulary lives under ["vocab", id]. */
 export const keys = {
@@ -23,8 +23,9 @@ export const keys = {
   vocab: (id: number) => ["vocab", id] as const,
   unmapped: (id: number, page: number, perPage: number, view: UnmappedView, q: string) =>
     ["vocab", id, "unmapped", page, perPage, view, q] as const,
-  mapped: (id: number, page: number, perPage: number, q: string, flagged: boolean) =>
-    ["vocab", id, "mapped", page, perPage, q, flagged] as const,
+  mapped: (id: number, params: MappedParams) => ["vocab", id, "mapped", params] as const,
+  mappedFacets: (id: number) => ["vocab", id, "mapped-facets"] as const,
+  mappingDetails: (id: number, sourceId: number) => ["vocab", id, "mapping-details", sourceId] as const,
   stats: (id: number) => ["vocab", id, "stats"] as const,
   releases: (id: number) => ["vocab", id, "releases"] as const,
   suggestions: (id: number, params: object) => ["vocab", id, "suggestions", params] as const,
@@ -172,20 +173,71 @@ export const useUnmapped = (id: number | null, page: number, perPage: number, vi
     refetchIntervalInBackground: false,
   });
 
-export const useMapped = (id: number | null, page: number, perPage: number, q: string, flagged = false) =>
+/** Query of the mapped list (Verify & publish): paging, search, sort and filters. A filter
+ * value of "none" selects rows without that value. */
+export type MappedParams = {
+  page: number;
+  perPage: number;
+  q: string;
+  flagged: boolean;
+  sort: MappedSort;
+  order: "asc" | "desc";
+  domain?: string;
+  match_type?: string;
+  mapped_by?: string;
+  method?: string;
+};
+
+export const useMapped = (id: number | null, p: MappedParams) =>
   useQuery({
-    queryKey: keys.mapped(id ?? 0, page, perPage, q, flagged),
+    queryKey: keys.mapped(id ?? 0, p),
     queryFn: async () =>
       unwrap(
         await api.GET("/api/source-vocabularies/{vocabulary_id}/mapped", {
           params: {
             path: { vocabulary_id: id! },
-            query: { page, per_page: perPage, q: q || undefined, flagged: flagged || undefined },
+            query: {
+              page: p.page,
+              per_page: p.perPage,
+              q: p.q || undefined,
+              flagged: p.flagged || undefined,
+              sort: p.sort,
+              order: p.order,
+              domain: p.domain,
+              match_type: p.match_type,
+              mapped_by: p.mapped_by,
+              method: p.method,
+            },
           },
         }),
       ),
     enabled: id !== null,
     placeholderData: keepPreviousData,
+  });
+
+export const useMappedFacets = (id: number | null) =>
+  useQuery({
+    queryKey: keys.mappedFacets(id ?? 0),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/source-vocabularies/{vocabulary_id}/mapped/facets", {
+          params: { path: { vocabulary_id: id! } },
+        }),
+      ),
+    enabled: id !== null,
+  });
+
+/** How a term got its mapping; under the vocabulary's key, so mapping changes refresh it. */
+export const useMappingDetails = (vocabularyId: number, sourceId: number | null) =>
+  useQuery({
+    queryKey: keys.mappingDetails(vocabularyId, sourceId ?? 0),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/source-concepts/{source_id}/mapping-details", {
+          params: { path: { source_id: sourceId! } },
+        }),
+      ),
+    enabled: sourceId !== null,
   });
 
 export const useMappingStats = (id: number | null) =>

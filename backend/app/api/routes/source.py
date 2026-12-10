@@ -1,5 +1,6 @@
 import os
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
@@ -15,7 +16,9 @@ from app.schemas.api import (
     AuditEntry,
     AuditStat,
     CountResult,
+    MappedFacets,
     MappedPage,
+    MappedSort,
     MappingStats,
     SourceVocabularyCreate,
     SourceVocabularyOut,
@@ -305,10 +308,36 @@ def mapped(
     per_page: int = Query(50, ge=1, le=500),
     q: str | None = Query(None, max_length=200),
     flagged: bool = Query(False, description="Only terms flagged with a question or a note"),
+    sort: MappedSort = Query("freq"),
+    order: Literal["asc", "desc"] = Query("desc"),
+    domain: str | None = Query(None, max_length=50),
+    match_type: str | None = Query(None, max_length=20, description='"none": no match type'),
+    mapped_by: str | None = Query(None, max_length=100, description='"none": no user'),
+    method: str | None = Query(None, max_length=50, description='"none": no audit record'),
 ):
     """Every user can review the mapped set (Verify & publish); changing it follows the usual rules."""
     _get_vocab(session, vocabulary_id)
-    return mapping.get_mapped_page(session, vocabulary_id, page, per_page, q, flagged)
+    return mapping.get_mapped_page(
+        session,
+        vocabulary_id,
+        page,
+        per_page,
+        q,
+        flagged,
+        sort=sort,
+        descending=order == "desc",
+        domain=domain,
+        match_type=match_type,
+        mapped_by=mapped_by,
+        method=method,
+    )
+
+
+@router.get("/{vocabulary_id}/mapped/facets", response_model=MappedFacets)
+def mapped_facets(vocabulary_id: int, _: CurrentUser, session: SessionDep):
+    """The values the mapped list can be filtered by, with their counts."""
+    _get_vocab(session, vocabulary_id)
+    return mapping.get_mapped_facets(session, vocabulary_id)
 
 
 @router.get("/{vocabulary_id}/mapped.csv", response_class=StreamingResponse)

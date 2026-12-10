@@ -39,6 +39,10 @@ type Props<T> = {
   className?: string;
   /** Click-to-sort headers. Turn off for server-paginated data: sorting one page would mislead. */
   sortable?: boolean;
+  /** Server-side sorting: the caller holds the sort and fetches rows in that order. Columns
+   * with enableSorting: false stay unsortable. */
+  sorting?: SortingState;
+  onSortingChange?: (sorting: SortingState) => void;
   /** What a row's checkbox is announced as (default "Select row") */
   rowLabel?: (row: T) => string;
 };
@@ -57,8 +61,12 @@ export function DataTable<T>({
   className,
   sortable = true,
   rowLabel,
+  sorting: serverSorting,
+  onSortingChange: onServerSortingChange,
 }: Props<T>) {
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [localSorting, setLocalSorting] = useState<SortingState>([]);
+  const manualSorting = onServerSortingChange !== undefined;
+  const sorting = manualSorting ? (serverSorting ?? []) : localSorting;
   const rowSelection = useMemo<RowSelectionState>(
     () => Object.fromEntries(selected.map((id) => [id, true])),
     [selected],
@@ -98,7 +106,12 @@ export function DataTable<T>({
     columns: allColumns,
     getRowId,
     state: { sorting, rowSelection },
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      const next = typeof updater === "function" ? updater(sorting) : updater;
+      if (manualSorting) onServerSortingChange(next);
+      else setLocalSorting(next);
+    },
+    manualSorting,
     enableSorting: sortable,
     enableRowSelection: selection !== "none",
     enableMultiRowSelection: selection === "multi",

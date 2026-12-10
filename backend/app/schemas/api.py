@@ -388,6 +388,9 @@ class MappedRow(BaseModel):
     flagged_by: str | None = None
     flagged_at: datetime | None = None
     mapped_at: datetime | None = None
+    # How it was mapped (the newest audit row); None for one that came with the import file
+    method: str | None = None
+    confidence: float | None = None
 
 
 class MappedPage(BaseModel):
@@ -423,6 +426,112 @@ class AuditStat(BaseModel):
     avg_confidence: float | None
     min_confidence: float | None
     max_confidence: float | None
+
+
+class ConceptBrief(BaseModel):
+    concept_id: int
+    concept_name: str
+    concept_class_id: str
+
+
+# Sort keys of the mapped list: the keys of mapping.MAPPED_SORTS
+MappedSort = Literal[
+    "freq",
+    "source_value",
+    "source_concept_name",
+    "concept_name",
+    "concept_id",
+    "domain_id",
+    "match_type",
+    "mapped_by",
+    "mapped_at",
+    "method",
+    "confidence",
+]
+
+
+class FacetValue(BaseModel):
+    # None: rows without the value (filter with "none")
+    value: str | None
+    count: int
+
+
+class MappedFacets(BaseModel):
+    domains: list[FacetValue]
+    match_types: list[FacetValue]
+    mapped_by: list[FacetValue]
+    methods: list[FacetValue]
+
+
+class DetailTerm(BaseModel):
+    source_id: int
+    source_value: str
+    source_concept_name: str
+    source_description: str | None = None
+    freq: int | None
+    vocabulary_id: int
+    vocabulary_name: str
+    flag: str | None = None
+    flag_note: str | None = None
+    flagged_by: str | None = None
+    flagged_at: datetime | None = None
+
+
+class DetailConcept(BaseModel):
+    concept_id: int
+    concept_name: str
+    domain_id: str
+    vocabulary_id: str
+    concept_class_id: str
+    concept_code: str
+    standard_concept: str | None = None
+    invalid_reason: str | None = None
+    match_type: str | None = None
+    mapped_by: str | None = None
+    mapped_at: datetime | None = None
+
+
+class DetailSuggestion(BaseModel):
+    id: int
+    concept_id: int
+    concept_name: str
+    extra_concepts: list[ConceptBrief] = []
+    confidence: int
+    method: str
+    pipeline: str | None = None
+    rationale: str | None = None
+    decision_path: str | None = None
+    match_type: str | None = None
+    status: str
+    # Set while a manual mapping decided the pick (see mapping._decide_suggestions)
+    prior_status: str | None = None
+    target_domains: list[str] | None = None
+    created_at: datetime | None = None
+    decided_by: str | None = None
+    decided_at: datetime | None = None
+
+
+class DetailAudit(BaseModel):
+    audit_id: int
+    concept_id: int
+    concept_name: str
+    confidence: float | None = None
+    method: str
+    pipeline: str | None = None
+    rationale: str | None = None
+    match_type: str | None = None
+    target_domains: list[str] | None = None
+    created_by: str | None = None
+    created_at: datetime | None = None
+
+
+class MappingDetails(BaseModel):
+    """How a term got its mapping: its concepts, the AI picks for it and the audit trail."""
+
+    term: DetailTerm
+    concepts: list[DetailConcept]
+    suggestions: list[DetailSuggestion]
+    history: list[DetailAudit]
 
 
 class AuditEntry(BaseModel):
@@ -548,12 +657,6 @@ class SearchRequest(BaseModel):
                 f"Invalid ATC7 code(s) {bad}: expected letter-digit-digit-letter-letter-digit-digit, e.g. A10BA02"
             )
         return cleaned
-
-
-class ConceptBrief(BaseModel):
-    concept_id: int
-    concept_name: str
-    concept_class_id: str
 
 
 class SearchResult(ConceptOut):

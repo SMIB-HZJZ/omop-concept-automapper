@@ -325,25 +325,79 @@ MAPPED_COLUMNS = [
 ]
 
 
+# NONE in a filter selects rows without a value (no match type, no user, no audit record)
+NONE = "none"
+
 _MAPPED_FROM = """
     FROM source_concepts sc
     JOIN source_standard_map ssm ON sc.source_id = ssm.source_id
     JOIN concept c ON ssm.concept_id = c.concept_id
     LEFT JOIN app_user u ON u.id = ssm.created_by
     LEFT JOIN app_user fu ON fu.id = sc.flagged_by
+    -- How the mapping was made: the newest audit row for the pair (none for a mapping that came
+    -- with the import file)
+    LEFT JOIN LATERAL (
+        SELECT a.mapping_method, a.confidence_score FROM auto_mapping_audit a
+        WHERE a.source_id = ssm.source_id AND a.concept_id = ssm.concept_id
+          AND a.mapping_method <> 'vocab_removed'
+        ORDER BY a.created_at DESC, a.audit_id DESC LIMIT 1
+    ) au ON TRUE
     WHERE sc.source_vocabulary_id = :v
       AND (NOT CAST(:flagged AS boolean) OR sc.flag IS NOT NULL)
       AND (CAST(:q AS text) IS NULL
            OR lower(sc.source_value) LIKE :q OR lower(sc.source_concept_name) LIKE :q
            OR lower(c.concept_name) LIKE :q OR CAST(c.concept_id AS text) = :q_exact)
+      AND (CAST(:domain AS text) IS NULL OR c.domain_id = :domain)
+      AND (CAST(:match_type AS text) IS NULL
+           OR (:match_type = 'none' AND ssm.match_type IS NULL) OR ssm.match_type = :match_type)
+      AND (CAST(:mapped_by AS text) IS NULL
+           OR (:mapped_by = 'none' AND u.username IS NULL) OR u.username = :mapped_by)
+      AND (CAST(:method AS text) IS NULL
+           OR (:method = 'none' AND au.mapping_method IS NULL) OR au.mapping_method = :method)
 """
 _MAPPED_SELECT = """
     SELECT sc.source_id, sc.source_value, sc.source_concept_name,
            c.concept_name, c.concept_id, c.domain_id, c.vocabulary_id, sc.freq,
            ssm.match_type, u.username AS mapped_by, ssm.created_at AS mapped_at,
-           sc.flag, sc.flag_note, fu.username AS flagged_by, sc.flagged_at
+           sc.flag, sc.flag_note, fu.username AS flagged_by, sc.flagged_at,
+           au.mapping_method AS method, au.confidence_score AS confidence
 """
+# Sort keys of the mapped list (API name: SQL expression)
+MAPPED_SORTS = {
+    "freq": "sc.freq",
+    "source_value": "sc.source_value",
+    "source_concept_name": "sc.source_concept_name",
+    "concept_name": "c.concept_name",
+    "concept_id": "c.concept_id",
+    "domain_id": "c.domain_id",
+    "match_type": "ssm.match_type",
+    "mapped_by": "u.username",
+    "mapped_at": "ssm.created_at",
+    "method": "au.mapping_method",
+    "confidence": "au.confidence_score",
+}
 _MAPPED_ORDER = " ORDER BY sc.freq DESC NULLS LAST, sc.source_id, c.concept_id"
+
+
+def _mapped_order(sort: str, descending: bool) -> str:
+    """ORDER BY for a whitelisted sort key; empty values last either way, then a stable order."""
+    column = MAPPED_SORTS[sort]
+    direction = "DESC" if descending else "ASC"
+    return f" ORDER BY {column} {direction} NULLS LAST, sc.source_id, c.concept_id"
+
+
+def _filter_params(
+    domain: str | None = None,
+    match_type: str | None = None,
+    mapped_by: str | None = None,
+    method: str | None = None,
+) -> dict:
+    return {
+        "domain": domain or None,
+        "match_type": match_type or None,
+        "mapped_by": mapped_by or None,
+        "method": method or None,
+    }
 
 
 def _search_params(q: str | None) -> dict:
@@ -362,19 +416,33 @@ def get_mapped_page(
     per_page: int,
     q: str | None = None,
     flagged: bool = False,
+    *,
+    sort: str = "freq",
+    descending: bool = True,
+    domain: str | None = None,
+    match_type: str | None = None,
+    mapped_by: str | None = None,
+    method: str | None = None,
 ) -> dict:
     """One page of mapped rows (one row per source → standard concept pair); ``flagged``: only
-    terms with a flag (e.g. a reviewer's question about the mapping)."""
-    params = {"v": vocabulary_id, "flagged": flagged, **_search_params(q)}
+    terms with a flag (e.g. a reviewer's question about the mapping). ``sort`` is a key of
+    ``MAPPED_SORTS``; the filters take ``NONE`` for rows without the value."""
+    params = {
+        "v": vocabulary_id,
+        "flagged": flagged,
+        **_search_params(q),
+        **_filter_params(domain, match_type, mapped_by, method),
+    }
     total = session.execute(text("SELECT COUNT(*)" + _MAPPED_FROM), params).scalar_one()
     pages = max(1, math.ceil(total / per_page))
     page = min(max(page, 1), pages)
+    order = _mapped_order(sort, descending)
     rows = session.execute(
-        text(_MAPPED_SELECT + _MAPPED_FROM + _MAPPED_ORDER + " LIMIT :limit OFFSET :offset"),
+        text(_MAPPED_SELECT + _MAPPED_FROM + order + " LIMIT :limit OFFSET :offset"),
         {**params, "limit": per_page, "offset": (page - 1) * per_page},
     ).mappings()
     return {
-        "items": [dict(r) for r in rows],
+        "items": [_floats(dict(r)) for r in rows],
         "total": total,
         "page": page,
         "per_page": per_page,
@@ -402,13 +470,116 @@ def iter_mapped_csv(vocabulary_id: int) -> Iterator[str]:
     with session_scope() as session:
         result = session.execute(
             text(_MAPPED_SELECT + _MAPPED_FROM + _MAPPED_ORDER).execution_options(yield_per=5000),
-            {"v": vocabulary_id, "flagged": False, **_search_params(None)},
+            {"v": vocabulary_id, "flagged": False, **_search_params(None), **_filter_params()},
         ).mappings()
         for i, row in enumerate(result, 1):
             writer.writerow(row)
             if i % 5000 == 0:
                 yield flush()
     yield flush()
+
+
+@cache.cached(lambda session, vocabulary_id: vocab_ns(vocabulary_id))
+def get_mapped_facets(session: Session, vocabulary_id: int) -> dict:
+    """The values the mapped list can be filtered by, each with its number of mappings."""
+
+    def counts(column: str) -> list[dict]:
+        rows = session.execute(
+            text(
+                f"SELECT {column} AS value, COUNT(*) AS count"
+                + _MAPPED_FROM
+                + " GROUP BY 1 ORDER BY 2 DESC, 1 NULLS LAST"
+            ),
+            {"v": vocabulary_id, "flagged": False, **_search_params(None), **_filter_params()},
+        ).mappings()
+        return [dict(r) for r in rows]
+
+    return {
+        "domains": counts("c.domain_id"),
+        "match_types": counts("ssm.match_type"),
+        "mapped_by": counts("u.username"),
+        "methods": counts("au.mapping_method"),
+    }
+
+
+def get_mapping_details(session: Session, source_id: int) -> dict | None:
+    """Everything about how a term got its mapping: the term, its current concepts, the AI picks
+    made for it (with their decisions) and the audit trail of mapping writes, oldest first."""
+    term = (
+        session.execute(
+            text(
+                """
+                SELECT sc.source_id, sc.source_value, sc.source_concept_name,
+                       sc.source_description, sc.freq, sc.source_vocabulary_id AS vocabulary_id,
+                       v.name AS vocabulary_name, sc.flag, sc.flag_note,
+                       fu.username AS flagged_by, sc.flagged_at
+                FROM source_concepts sc
+                JOIN source_vocabulary v ON v.id = sc.source_vocabulary_id
+                LEFT JOIN app_user fu ON fu.id = sc.flagged_by
+                WHERE sc.source_id = :s
+                """
+            ),
+            {"s": source_id},
+        )
+        .mappings()
+        .first()
+    )
+    if term is None:
+        return None
+    params = {"s": source_id}
+    concepts = session.execute(
+        text(
+            """
+            SELECT c.concept_id, c.concept_name, c.domain_id, c.vocabulary_id,
+                   c.concept_class_id, c.concept_code, c.standard_concept, c.invalid_reason,
+                   m.match_type, u.username AS mapped_by, m.created_at AS mapped_at
+            FROM source_standard_map m JOIN concept c ON c.concept_id = m.concept_id
+            LEFT JOIN app_user u ON u.id = m.created_by
+            WHERE m.source_id = :s ORDER BY c.concept_id
+            """
+        ),
+        params,
+    ).mappings()
+    picks = session.execute(
+        text(
+            """
+            SELECT ms.id, ms.concept_id, c.concept_name, ms.confidence, ms.method, ms.pipeline,
+                   ms.rationale, ms.decision_path, ms.match_type, ms.status, ms.prior_status,
+                   ms.target_domains, ms.created_at, u.username AS decided_by, ms.decided_at,
+                   COALESCE((
+                       SELECT json_agg(json_build_object(
+                           'concept_id', x.concept_id, 'concept_name', x.concept_name,
+                           'concept_class_id', x.concept_class_id) ORDER BY x.concept_id)
+                       FROM concept x WHERE x.concept_id = ANY(ms.extra_concept_ids)
+                   ), '[]'::json) AS extra_concepts
+            FROM mapping_suggestion ms JOIN concept c ON c.concept_id = ms.concept_id
+            LEFT JOIN app_user u ON u.id = ms.decided_by
+            WHERE ms.source_id = :s
+            ORDER BY ms.created_at, ms.id
+            """
+        ),
+        params,
+    ).mappings()
+    history = session.execute(
+        text(
+            """
+            SELECT a.audit_id, a.concept_id, c.concept_name, a.confidence_score AS confidence,
+                   a.mapping_method AS method, a.pipeline, a.rationale, a.match_type,
+                   a.target_domains, u.username AS created_by, a.created_at
+            FROM auto_mapping_audit a JOIN concept c ON c.concept_id = a.concept_id
+            LEFT JOIN app_user u ON u.id = a.created_by
+            WHERE a.source_id = :s
+            ORDER BY a.created_at, a.audit_id
+            """
+        ),
+        params,
+    ).mappings()
+    return {
+        "term": dict(term),
+        "concepts": [dict(r) for r in concepts],
+        "suggestions": [dict(r) for r in picks],
+        "history": [_floats(dict(r)) for r in history],
+    }
 
 
 @cache.cached(lambda session, vocabulary_id: vocab_ns(vocabulary_id))

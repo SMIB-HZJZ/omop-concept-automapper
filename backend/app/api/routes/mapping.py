@@ -16,6 +16,7 @@ from app.schemas.api import (
     CountResult,
     DrugMatchRequest,
     DrugMatchResponse,
+    MappingDetails,
     MapRequest,
     MapResult,
     Message,
@@ -158,6 +159,16 @@ def flag_source(source_id: int, body: SourceFlag, user: CurrentUser, session: Se
     if not mapping.set_flag(session, source_id, body.flag, body.note, user.id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Source concept {source_id} not found")
     return Message(message="Flag cleared" if body.flag is None else f"Flagged as {body.flag}")
+
+
+@router.get("/source-concepts/{source_id}/mapping-details", response_model=MappingDetails)
+def mapping_details(source_id: int, _: CurrentUser, session: SessionDep):
+    """How a term got its mapping (Verify & publish): its concepts, the AI picks and decisions
+    for it, and the audit trail of mapping writes."""
+    details = mapping.get_mapping_details(session, source_id)
+    if details is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Source concept {source_id} not found")
+    return details
 
 
 _PROGRESS_ID = "^[0-9a-f-]{8,64}$"

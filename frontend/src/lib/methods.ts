@@ -10,6 +10,8 @@ const METHOD_LABELS: Record<string, string> = {
   auto_rewritten: "AI pick after rewrite",
   auto_agentic: "Agent retry",
   auto_final: "Final decision",
+  auto_vocab_update: "Vocabulary update",
+  vocab_removed: "Removed by vocabulary update",
 };
 
 export function methodLabel(method: string | null | undefined): string {

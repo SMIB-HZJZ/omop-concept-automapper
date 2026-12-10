@@ -444,6 +444,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/source-vocabularies/{vocabulary_id}/mapped/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mapped Facets
+         * @description The values the mapped list can be filtered by, with their counts.
+         */
+        get: operations["mapped_facets_api_source_vocabularies__vocabulary_id__mapped_facets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/source-vocabularies/{vocabulary_id}/mapped.csv": {
         parameters: {
             query?: never;
@@ -573,6 +593,27 @@ export interface paths {
         get?: never;
         /** Flag Source */
         put: operations["flag_source_api_source_concepts__source_id__flag_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/source-concepts/{source_id}/mapping-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mapping Details
+         * @description How a term got its mapping (Verify & publish): its concepts, the AI picks and decisions
+         *     for it, and the audit trail of mapping writes.
+         */
+        get: operations["mapping_details_api_source_concepts__source_id__mapping_details_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1470,6 +1511,119 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** DetailAudit */
+        DetailAudit: {
+            /** Audit Id */
+            audit_id: number;
+            /** Concept Id */
+            concept_id: number;
+            /** Concept Name */
+            concept_name: string;
+            /** Confidence */
+            confidence?: number | null;
+            /** Method */
+            method: string;
+            /** Pipeline */
+            pipeline?: string | null;
+            /** Rationale */
+            rationale?: string | null;
+            /** Match Type */
+            match_type?: string | null;
+            /** Target Domains */
+            target_domains?: string[] | null;
+            /** Created By */
+            created_by?: string | null;
+            /** Created At */
+            created_at?: string | null;
+        };
+        /** DetailConcept */
+        DetailConcept: {
+            /** Concept Id */
+            concept_id: number;
+            /** Concept Name */
+            concept_name: string;
+            /** Domain Id */
+            domain_id: string;
+            /** Vocabulary Id */
+            vocabulary_id: string;
+            /** Concept Class Id */
+            concept_class_id: string;
+            /** Concept Code */
+            concept_code: string;
+            /** Standard Concept */
+            standard_concept?: string | null;
+            /** Invalid Reason */
+            invalid_reason?: string | null;
+            /** Match Type */
+            match_type?: string | null;
+            /** Mapped By */
+            mapped_by?: string | null;
+            /** Mapped At */
+            mapped_at?: string | null;
+        };
+        /** DetailSuggestion */
+        DetailSuggestion: {
+            /** Id */
+            id: number;
+            /** Concept Id */
+            concept_id: number;
+            /** Concept Name */
+            concept_name: string;
+            /**
+             * Extra Concepts
+             * @default []
+             */
+            extra_concepts: components["schemas"]["ConceptBrief"][];
+            /** Confidence */
+            confidence: number;
+            /** Method */
+            method: string;
+            /** Pipeline */
+            pipeline?: string | null;
+            /** Rationale */
+            rationale?: string | null;
+            /** Decision Path */
+            decision_path?: string | null;
+            /** Match Type */
+            match_type?: string | null;
+            /** Status */
+            status: string;
+            /** Prior Status */
+            prior_status?: string | null;
+            /** Target Domains */
+            target_domains?: string[] | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Decided At */
+            decided_at?: string | null;
+        };
+        /** DetailTerm */
+        DetailTerm: {
+            /** Source Id */
+            source_id: number;
+            /** Source Value */
+            source_value: string;
+            /** Source Concept Name */
+            source_concept_name: string;
+            /** Source Description */
+            source_description?: string | null;
+            /** Freq */
+            freq: number | null;
+            /** Vocabulary Id */
+            vocabulary_id: number;
+            /** Vocabulary Name */
+            vocabulary_name: string;
+            /** Flag */
+            flag?: string | null;
+            /** Flag Note */
+            flag_note?: string | null;
+            /** Flagged By */
+            flagged_by?: string | null;
+            /** Flagged At */
+            flagged_at?: string | null;
+        };
         /** DomainCount */
         DomainCount: {
             /** Domain Id */
@@ -1632,6 +1786,13 @@ export interface components {
              */
             index_ready: boolean;
         };
+        /** FacetValue */
+        FacetValue: {
+            /** Value */
+            value: string | null;
+            /** Count */
+            count: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1687,6 +1848,17 @@ export interface components {
             /** Mapped By */
             mapped_by?: string | null;
         };
+        /** MappedFacets */
+        MappedFacets: {
+            /** Domains */
+            domains: components["schemas"]["FacetValue"][];
+            /** Match Types */
+            match_types: components["schemas"]["FacetValue"][];
+            /** Mapped By */
+            mapped_by: components["schemas"]["FacetValue"][];
+            /** Methods */
+            methods: components["schemas"]["FacetValue"][];
+        };
         /** MappedPage */
         MappedPage: {
             /** Items */
@@ -1732,6 +1904,23 @@ export interface components {
             flagged_at?: string | null;
             /** Mapped At */
             mapped_at?: string | null;
+            /** Method */
+            method?: string | null;
+            /** Confidence */
+            confidence?: number | null;
+        };
+        /**
+         * MappingDetails
+         * @description How a term got its mapping: its concepts, the AI picks for it and the audit trail.
+         */
+        MappingDetails: {
+            term: components["schemas"]["DetailTerm"];
+            /** Concepts */
+            concepts: components["schemas"]["DetailConcept"][];
+            /** Suggestions */
+            suggestions: components["schemas"]["DetailSuggestion"][];
+            /** History */
+            history: components["schemas"]["DetailAudit"][];
         };
         /** MappingStats */
         MappingStats: {
@@ -3607,6 +3796,15 @@ export interface operations {
                 q?: string | null;
                 /** @description Only terms flagged with a question or a note */
                 flagged?: boolean;
+                sort?: "freq" | "source_value" | "source_concept_name" | "concept_name" | "concept_id" | "domain_id" | "match_type" | "mapped_by" | "mapped_at" | "method" | "confidence";
+                order?: "asc" | "desc";
+                domain?: string | null;
+                /** @description "none": no match type */
+                match_type?: string | null;
+                /** @description "none": no user */
+                mapped_by?: string | null;
+                /** @description "none": no audit record */
+                method?: string | null;
             };
             header?: never;
             path: {
@@ -3623,6 +3821,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MappedPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mapped_facets_api_source_vocabularies__vocabulary_id__mapped_facets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vocabulary_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappedFacets"];
                 };
             };
             /** @description Validation Error */
@@ -3883,6 +4112,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mapping_details_api_source_concepts__source_id__mapping_details_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingDetails"];
                 };
             };
             /** @description Validation Error */
