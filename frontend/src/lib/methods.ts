@@ -12,6 +12,7 @@ const METHOD_LABELS: Record<string, string> = {
   auto_final: "Final decision",
   auto_vocab_update: "Vocabulary update",
   vocab_removed: "Removed by vocabulary update",
+  unmapped: "Unmapped",
 };
 
 export function methodLabel(method: string | null | undefined): string {

@@ -114,7 +114,7 @@ def unmap(body: UnmapRequest, user: CurrentUser, session: SessionDep):
             status.HTTP_403_FORBIDDEN, "Only admins can remove mappings made by someone else"
         )
     vocabularies = mapping.vocabulary_of_sources(session, body.source_ids)
-    deleted = mapping.unmap(session, body.source_ids)
+    deleted = mapping.unmap(session, body.source_ids, user.id)
     for vocabulary_id in vocabularies:
         mapping.invalidate_vocabulary(vocabulary_id)
     return CountResult(count=deleted)

@@ -335,12 +335,12 @@ _MAPPED_FROM = """
     JOIN concept c ON ssm.concept_id = c.concept_id
     LEFT JOIN app_user u ON u.id = ssm.created_by
     LEFT JOIN app_user fu ON fu.id = sc.flagged_by
-    -- How the mapping was made: the newest audit row for the pair (none for a mapping that came
-    -- with the import file)
+    -- How the mapping was made: the newest audit row for the pair that made it (none for a
+    -- mapping that came with the import file)
     LEFT JOIN LATERAL (
         SELECT a.mapping_method, a.confidence_score FROM auto_mapping_audit a
         WHERE a.source_id = ssm.source_id AND a.concept_id = ssm.concept_id
-          AND a.mapping_method <> 'vocab_removed'
+          AND a.mapping_method NOT IN ('vocab_removed', 'unmapped')
         ORDER BY a.created_at DESC, a.audit_id DESC LIMIT 1
     ) au ON TRUE
     WHERE sc.source_vocabulary_id = :v
@@ -957,11 +957,24 @@ def _restore_suggestions(session: Session, source_ids: list[int]) -> None:
     )
 
 
-def unmap(session: Session, source_ids: Sequence[int]) -> int:
+def unmap(session: Session, source_ids: Sequence[int], user_id: int | None = None) -> int:
+    """Remove the terms' mappings; each removed mapping gets an 'unmapped' audit row, so a term's
+    history shows the gap before a later mapping."""
     if not source_ids:
         return 0
     lock_terms(session, source_ids)
     _restore_suggestions(session, list(source_ids))
+    session.execute(
+        text(
+            """
+            INSERT INTO auto_mapping_audit
+                (source_id, concept_id, mapping_method, match_type, created_by)
+            SELECT source_id, concept_id, 'unmapped', match_type, :u
+            FROM source_standard_map WHERE source_id = ANY(:ids)
+            """
+        ),
+        {"ids": list(source_ids), "u": user_id},
+    )
     deleted = session.execute(
         text("DELETE FROM source_standard_map WHERE source_id = ANY(:ids)"),
         {"ids": list(source_ids)},

@@ -84,7 +84,7 @@ class AutoMappingAudit(SQLModel, table=True):
     source_id: int = Field(foreign_key="source_concepts.source_id")
     concept_id: int = Field(foreign_key="concept.concept_id")
     confidence_score: Decimal | None = Field(default=None, sa_column=Column(Numeric(5, 3)))
-    mapping_method: str  # auto_drug | auto_standard | manual | review_accept
+    mapping_method: str  # manual | auto_* (see frontend lib/methods.ts) | vocab_removed | unmapped
     target_domains: list[str] | None = Field(default=None, sa_column=Column(ARRAY(Text)))
     pipeline: str | None = None
     task_id: str | None = None

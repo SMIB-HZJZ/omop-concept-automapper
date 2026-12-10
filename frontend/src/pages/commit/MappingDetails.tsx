@@ -1,4 +1,15 @@
-import { AlertTriangle, Bot, CircleCheck, CircleX, Clock, Hand, History, Loader2, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  Bot,
+  CircleCheck,
+  CircleX,
+  Clock,
+  Hand,
+  History,
+  Loader2,
+  RefreshCw,
+  Unlink,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useMappingDetails } from "@/api/queries";
@@ -83,6 +94,12 @@ function writeTitle(write: Write) {
     </ConceptLink>
   );
   if (write.method === "vocab_removed") return <>Mapping to {concept} removed by a vocabulary update</>;
+  if (write.method === "unmapped")
+    return (
+      <>
+        Unmapped from {concept} by {write.created_by ?? "an unknown user"}
+      </>
+    );
   return (
     <>
       Mapped to {concept}
@@ -94,7 +111,7 @@ function writeTitle(write: Write) {
 
 function writeBody(write: Write) {
   const facts = [
-    write.method !== "manual" && methodLabel(write.method),
+    write.method !== "manual" && write.method !== "unmapped" && methodLabel(write.method),
     confidenceText(write.confidence),
     write.pipeline && `pipeline ${write.pipeline}`,
   ].filter(Boolean);
@@ -153,6 +170,8 @@ function timeline(d: MappingDetails): Step[] {
       icon:
         write.method === "manual" ? (
           <Hand className="size-4" />
+        ) : write.method === "unmapped" ? (
+          <Unlink className="size-4" />
         ) : write.method === "auto_vocab_update" || write.method === "vocab_removed" ? (
           <RefreshCw className="size-4" />
         ) : (

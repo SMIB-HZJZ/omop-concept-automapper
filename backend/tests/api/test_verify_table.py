@@ -125,3 +125,22 @@ def test_mapping_details_show_how_a_term_was_mapped(
     imported = client.get(url.format(ids["A"]), headers=user_headers).json()
     assert imported["history"] == [] and imported["suggestions"] == []
     assert client.get(url.format(999_999_999), headers=user_headers).status_code == 404
+
+
+def test_unmapping_shows_in_the_history(client, admin_headers, user_headers, loaded_vocabulary):
+    vid = 243
+    ids = _setup(client, admin_headers, user_headers, vid=vid)
+    b = ids["B"]
+    unmapped = client.post("/api/mappings/unmap", json={"source_ids": [b]}, headers=admin_headers)
+    assert unmapped.json()["count"] == 1
+    again = client.post(
+        "/api/mappings", json={"source_id": b, "concept_ids": [201]}, headers=admin_headers
+    )
+    assert again.status_code == 200, again.text
+
+    details = client.get(f"/api/source-concepts/{b}/mapping-details", headers=user_headers).json()
+    steps = [(h["method"], h["concept_id"], h["created_by"]) for h in details["history"]]
+    assert steps == [("manual", 202, "admin"), ("unmapped", 202, "admin"), ("manual", 201, "admin")]
+    # The How column names what made the current mapping, not the unmapping
+    rows = client.get(f"/api/source-vocabularies/{vid}/mapped", headers=user_headers).json()
+    assert {r["source_value"]: r["method"] for r in rows["items"]}["B"] == "manual"
