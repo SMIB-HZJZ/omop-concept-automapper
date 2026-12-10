@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Info, X } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
 import type { Suggestion } from "@/api/types";
@@ -6,6 +6,7 @@ import { ConceptLink } from "@/components/ConceptLink";
 import { MatchTypeBadge } from "@/components/MatchTypeBadge";
 import { Rationale } from "@/components/Rationale";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/format";
 import { ConfidenceMeter } from "./ConfidenceMeter";
@@ -106,6 +107,29 @@ export function SuggestionDetail({
             <div className="text-muted-foreground text-xs">
               <span className="font-mono break-all">{s.source_value}</span>
               {s.freq != null && <> · freq {s.freq.toLocaleString()}</>}
+              {s.source_description && (
+                <Tooltip>
+                  {/* Not a tab stop, so opening the window does not focus it and pop the tooltip;
+                      screen readers get the text from the hidden copy below */}
+                  <TooltipTrigger asChild>
+                    <span
+                      aria-hidden="true"
+                      className="hover:text-foreground ml-1.5 inline-flex cursor-help align-[-2px]"
+                    >
+                      <Info className="size-3.5" />
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent
+                    side="bottom"
+                    align="start"
+                    collisionPadding={8}
+                    className="max-w-sm text-left text-pretty whitespace-pre-wrap"
+                  >
+                    {s.source_description}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+              {s.source_description && <span className="sr-only">Description: {s.source_description}</span>}
             </div>
           </DialogHeader>
 

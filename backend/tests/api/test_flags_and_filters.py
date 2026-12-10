@@ -1,5 +1,6 @@
 """Flagging source terms, the unmapped views and text search, and a term's suggestion."""
 
+from tests.api.test_calibration import _suggest
 from tests.conftest import import_source_csv
 
 
@@ -86,6 +87,12 @@ def test_source_description_is_imported_and_listed(client, admin_headers, loaded
     items = client.get("/api/source-vocabularies/93/unmapped", headers=admin_headers).json()
     described = {i["source_value"]: i["source_description"] for i in items["items"]}
     assert described == {"J45": "Use for asthma confirmed by spirometry", "J46": None}
+    # The review list carries it too, for the info icon in the review window
+    _suggest([("Astma", 6, "pending", "auto_standard")], vocabulary_id=93)
+    review = client.get("/api/source-vocabularies/93/suggestions", headers=admin_headers).json()
+    assert [i["source_description"] for i in review["items"]] == [
+        "Use for asthma confirmed by spirometry"
+    ]
 
     too_long = b"source_value,source_concept_name,source_description\nX,Y," + b"z" * 2001 + b"\n"
     failed = import_source_csv(client, admin_headers, 94, too_long)

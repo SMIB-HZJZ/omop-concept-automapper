@@ -63,7 +63,8 @@ def list_suggestions(
     rows = session.execute(
         text(
             f"""
-            SELECT ms.id, ms.source_id, sc.source_value, sc.source_concept_name, sc.freq,
+            SELECT ms.id, ms.source_id, sc.source_value, sc.source_concept_name,
+                   sc.source_description, sc.freq,
                    ms.concept_id, c.concept_name, c.domain_id, c.vocabulary_id, c.concept_class_id,
                    c.concept_code, ms.confidence, ms.method, ms.pipeline, ms.rationale, ms.match_type,
                    ms.decision_path,

@@ -630,6 +630,7 @@ class SuggestionOut(BaseModel):
     source_id: int
     source_value: str
     source_concept_name: str
+    source_description: str | None = None
     freq: int | None
     concept_id: int
     concept_name: str

@@ -2177,6 +2177,8 @@ export interface components {
             source_value: string;
             /** Source Concept Name */
             source_concept_name: string;
+            /** Source Description */
+            source_description?: string | null;
             /** Freq */
             freq: number | null;
             /** Concept Id */
