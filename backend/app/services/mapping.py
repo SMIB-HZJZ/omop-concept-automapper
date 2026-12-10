@@ -782,6 +782,19 @@ def map_concepts(
     # Serialise writers of the same source concept (manual mapping vs. a running auto-map); a
     # no-op when the caller already holds the locks
     lock_terms(session, [source_id])
+    # Concepts the new mapping drops show as unmapped in the term's history (see unmap)
+    session.execute(
+        text(
+            """
+            INSERT INTO auto_mapping_audit
+                (source_id, concept_id, mapping_method, match_type, created_by)
+            SELECT source_id, concept_id, 'unmapped', match_type, :u
+            FROM source_standard_map
+            WHERE source_id = :s AND NOT (concept_id = ANY(:ids))
+            """
+        ),
+        {"s": source_id, "ids": concept_ids, "u": user_id},
+    )
     session.execute(text("DELETE FROM source_standard_map WHERE source_id = :s"), {"s": source_id})
     if decide_suggestions:
         _decide_suggestions(session, source_id, concept_ids, user_id)

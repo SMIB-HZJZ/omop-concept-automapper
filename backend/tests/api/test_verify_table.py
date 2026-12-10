@@ -141,6 +141,18 @@ def test_unmapping_shows_in_the_history(client, admin_headers, user_headers, loa
     details = client.get(f"/api/source-concepts/{b}/mapping-details", headers=user_headers).json()
     steps = [(h["method"], h["concept_id"], h["created_by"]) for h in details["history"]]
     assert steps == [("manual", 202, "admin"), ("unmapped", 202, "admin"), ("manual", 201, "admin")]
+    # Re-mapping to other concepts records the one it drops
+    replaced = client.post(
+        "/api/mappings",
+        json={"source_id": b, "concept_ids": [203], "replace": True},
+        headers=admin_headers,
+    )
+    assert replaced.status_code == 200, replaced.text
+    details = client.get(f"/api/source-concepts/{b}/mapping-details", headers=user_headers).json()
+    assert [(h["method"], h["concept_id"]) for h in details["history"][3:]] == [
+        ("unmapped", 201),
+        ("manual", 203),
+    ]
     # The How column names what made the current mapping, not the unmapping
     rows = client.get(f"/api/source-vocabularies/{vid}/mapped", headers=user_headers).json()
     assert {r["source_value"]: r["method"] for r in rows["items"]}["B"] == "manual"
