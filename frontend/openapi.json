@@ -1325,10 +1325,10 @@
                   "type": "null"
                 }
               ],
-              "description": "\"none\": no match type",
+              "description": "\"__none__\": no match type",
               "title": "Match Type"
             },
-            "description": "\"none\": no match type"
+            "description": "\"__none__\": no match type"
           },
           {
             "name": "mapped_by",
@@ -1344,10 +1344,10 @@
                   "type": "null"
                 }
               ],
-              "description": "\"none\": no user",
+              "description": "\"__none__\": no user",
               "title": "Mapped By"
             },
-            "description": "\"none\": no user"
+            "description": "\"__none__\": no user"
           },
           {
             "name": "method",
@@ -1363,10 +1363,10 @@
                   "type": "null"
                 }
               ],
-              "description": "\"none\": no audit record",
+              "description": "\"__none__\": no audit record",
               "title": "Method"
             },
-            "description": "\"none\": no audit record"
+            "description": "\"__none__\": no audit record"
           }
         ],
         "responses": {

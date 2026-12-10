@@ -451,7 +451,7 @@ MappedSort = Literal[
 
 
 class FacetValue(BaseModel):
-    # None: rows without the value (filter with "none")
+    # None: rows without the value (filter with "__none__")
     value: str | None
     count: int
 

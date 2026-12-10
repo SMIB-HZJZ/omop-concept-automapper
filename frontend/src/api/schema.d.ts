@@ -3799,11 +3799,11 @@ export interface operations {
                 sort?: "freq" | "source_value" | "source_concept_name" | "concept_name" | "concept_id" | "domain_id" | "match_type" | "mapped_by" | "mapped_at" | "method" | "confidence";
                 order?: "asc" | "desc";
                 domain?: string | null;
-                /** @description "none": no match type */
+                /** @description "__none__": no match type */
                 match_type?: string | null;
-                /** @description "none": no user */
+                /** @description "__none__": no user */
                 mapped_by?: string | null;
-                /** @description "none": no audit record */
+                /** @description "__none__": no audit record */
                 method?: string | null;
             };
             header?: never;

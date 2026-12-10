@@ -1,5 +1,7 @@
 """Verify & publish: sorting and filtering the mapped list, and a term's mapping details."""
 
+from datetime import datetime
+
 from sqlalchemy import text
 
 from app.core.db import session_scope
@@ -75,7 +77,7 @@ def test_mapped_list_sorts_and_filters(client, admin_headers, user_headers, load
         "mapper",
     )
 
-    assert _values(client, h, method="none") == ["A"]
+    assert _values(client, h, method="__none__") == ["A"]
     assert _values(client, h, method="manual") == ["B"]
     assert _values(client, h, mapped_by="mapper") == ["C"]
     assert _values(client, h, match_type="exact", method="auto_standard") == []
@@ -108,6 +110,12 @@ def test_mapping_details_show_how_a_term_was_mapped(
         "mapper",
     )
     [audit] = details["history"]
+    # The audit time comes with its zone, and the decision and the mapping it made share it
+    written, decided = (
+        datetime.fromisoformat(audit["created_at"]),
+        datetime.fromisoformat(pick["decided_at"]),
+    )
+    assert written.tzinfo is not None and written == decided
     assert (audit["method"], audit["confidence"], audit["created_by"]) == (
         "auto_standard",
         9.0,

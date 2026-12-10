@@ -1,7 +1,6 @@
 """Review queue (I2): pending auto-map suggestions that a user accepts or rejects."""
 
 import math
-from datetime import UTC, datetime
 
 from sqlalchemy import text
 from sqlmodel import Session
@@ -158,7 +157,6 @@ def accept(
     mapping.lock_terms(session, sources)
     # A suggestion that appeared meanwhile for another term waits for the next accept
     rows = _select_pending(session, ids, vocabulary_id, min_confidence, only_sources=sources)
-    now = datetime.now(UTC)
     for row in rows:
         mapping.map_concepts(
             session,
@@ -184,10 +182,12 @@ def accept(
                      decided_by, created_at, decided_at)
                 VALUES (:source_id, :concept_id, :extra_concept_ids, :confidence, :method, :pipeline,
                         :target_domains, :rationale, :task_id, :match_type, :decision_path,
-                        'accepted', :u, :created_at, :now)
+                        'accepted', :u, :created_at, now())
                 """
             ),
-            {**row, "u": user_id, "now": now},
+            # now(): the transaction's time, as for the mapping's audit row, so the decision
+            # and the mapping it made share one moment in the term's history
+            {**row, "u": user_id},
         )
     session.commit()
     _invalidate(session, [r["source_id"] for r in rows])

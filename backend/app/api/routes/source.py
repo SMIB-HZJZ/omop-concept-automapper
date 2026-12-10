@@ -311,9 +311,9 @@ def mapped(
     sort: MappedSort = Query("freq"),
     order: Literal["asc", "desc"] = Query("desc"),
     domain: str | None = Query(None, max_length=50),
-    match_type: str | None = Query(None, max_length=20, description='"none": no match type'),
-    mapped_by: str | None = Query(None, max_length=100, description='"none": no user'),
-    method: str | None = Query(None, max_length=50, description='"none": no audit record'),
+    match_type: str | None = Query(None, max_length=20, description='"__none__": no match type'),
+    mapped_by: str | None = Query(None, max_length=100, description='"__none__": no user'),
+    method: str | None = Query(None, max_length=50, description='"__none__": no audit record'),
 ):
     """Every user can review the mapped set (Verify & publish); changing it follows the usual rules."""
     _get_vocab(session, vocabulary_id)

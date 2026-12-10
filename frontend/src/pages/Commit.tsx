@@ -82,7 +82,16 @@ function columnsFor(openDetails: (row: MappedRow) => void): ColumnDef<MappedRow,
       header: "How",
       cell: ({ getValue }) => {
         const value = getValue() as string | null;
-        return value ? methodLabel(value) : <span className="text-muted-foreground">Imported</span>;
+        return value ? (
+          methodLabel(value)
+        ) : (
+          <span
+            className="text-muted-foreground"
+            title="No record of how it was mapped: it came with the import file (or predates the audit trail)"
+          >
+            Imported
+          </span>
+        );
       },
     },
     {
@@ -110,7 +119,8 @@ function columnsFor(openDetails: (row: MappedRow) => void): ColumnDef<MappedRow,
 }
 
 const ALL = "all";
-const NONE = "none";
+// Rows without the value (backend mapping.NONE)
+const NONE = "__none__";
 
 type Filters = { domain: string; match_type: string; mapped_by: string; method: string };
 const NO_FILTERS: Filters = { domain: ALL, match_type: ALL, mapped_by: ALL, method: ALL };
@@ -283,7 +293,7 @@ function MappedTable({
           value={filters.method}
           onChange={setFilter("method")}
           options={facets.data?.methods}
-          noneLabel="Imported"
+          noneLabel="No record (imported)"
           format={methodLabel}
         />
         <FacetFilter
@@ -292,7 +302,7 @@ function MappedTable({
           value={filters.mapped_by}
           onChange={setFilter("mapped_by")}
           options={facets.data?.mapped_by}
-          noneLabel="No user (automatic)"
+          noneLabel="No user"
         />
         {filtered && (
           <Button

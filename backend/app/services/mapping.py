@@ -325,8 +325,9 @@ MAPPED_COLUMNS = [
 ]
 
 
-# NONE in a filter selects rows without a value (no match type, no user, no audit record)
-NONE = "none"
+# NONE in a filter selects rows without a value (no match type, no user, no audit record); not
+# an identifier, so it cannot collide with a real value (e.g. a user named "none")
+NONE = "__none__"
 
 _MAPPED_FROM = """
     FROM source_concepts sc
@@ -349,11 +350,11 @@ _MAPPED_FROM = """
            OR lower(c.concept_name) LIKE :q OR CAST(c.concept_id AS text) = :q_exact)
       AND (CAST(:domain AS text) IS NULL OR c.domain_id = :domain)
       AND (CAST(:match_type AS text) IS NULL
-           OR (:match_type = 'none' AND ssm.match_type IS NULL) OR ssm.match_type = :match_type)
+           OR (:match_type = '__none__' AND ssm.match_type IS NULL) OR ssm.match_type = :match_type)
       AND (CAST(:mapped_by AS text) IS NULL
-           OR (:mapped_by = 'none' AND u.username IS NULL) OR u.username = :mapped_by)
+           OR (:mapped_by = '__none__' AND u.username IS NULL) OR u.username = :mapped_by)
       AND (CAST(:method AS text) IS NULL
-           OR (:method = 'none' AND au.mapping_method IS NULL) OR au.mapping_method = :method)
+           OR (:method = '__none__' AND au.mapping_method IS NULL) OR au.mapping_method = :method)
 """
 _MAPPED_SELECT = """
     SELECT sc.source_id, sc.source_value, sc.source_concept_name,
@@ -565,7 +566,10 @@ def get_mapping_details(session: Session, source_id: int) -> dict | None:
             """
             SELECT a.audit_id, a.concept_id, c.concept_name, a.confidence_score AS confidence,
                    a.mapping_method AS method, a.pipeline, a.rationale, a.match_type,
-                   a.target_domains, u.username AS created_by, a.created_at
+                   a.target_domains, u.username AS created_by,
+                   -- A timestamp without zone, written by now() in the database's zone (UTC):
+                   -- with the zone, so it orders and shows like the picks' times
+                   a.created_at AT TIME ZONE 'UTC' AS created_at
             FROM auto_mapping_audit a JOIN concept c ON c.concept_id = a.concept_id
             LEFT JOIN app_user u ON u.id = a.created_by
             WHERE a.source_id = :s
@@ -999,6 +1003,21 @@ def update_non_standard_mappings(conn) -> dict[str, int]:
         from app.services.releases import reopen_for_vocabulary_update
 
         reopened = reopen_for_vocabulary_update(cur)
+        # Audited before the insert, and only where the term is not mapped to the successor
+        # already: an existing mapping stays as it was made (its newest audit row says how)
+        cur.execute(
+            """
+            INSERT INTO auto_mapping_audit
+                (source_id, concept_id, mapping_method, rationale, match_type)
+            SELECT s.source_id, s.new_id, 'auto_vocab_update',
+                   'Vocabulary update: replaces concept ' || s.old_id || ', no longer standard',
+                   s.match_type
+            FROM stale_successor s
+            WHERE NOT EXISTS (
+                SELECT 1 FROM source_standard_map m
+                WHERE m.source_id = s.source_id AND m.concept_id = s.new_id)
+            """
+        )
         cur.execute(
             """
             -- The successor stands for the same meaning: the match type carries over
@@ -1006,16 +1025,6 @@ def update_non_standard_mappings(conn) -> dict[str, int]:
             SELECT DISTINCT ON (source_id, new_id) source_id, new_id, match_type
             FROM stale_successor
             ON CONFLICT (source_id, concept_id) DO NOTHING
-            """
-        )
-        cur.execute(
-            """
-            INSERT INTO auto_mapping_audit
-                (source_id, concept_id, mapping_method, rationale, match_type)
-            SELECT source_id, new_id, 'auto_vocab_update',
-                   'Vocabulary update: replaces concept ' || old_id || ', no longer standard',
-                   match_type
-            FROM stale_successor
             """
         )
         cur.execute("SELECT COUNT(*) FROM stale_map")
