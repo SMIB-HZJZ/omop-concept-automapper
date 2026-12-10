@@ -141,7 +141,8 @@ function timeline(d: MappingDetails): Step[] {
         key: `waiting-${pick.id}`,
         at: pick.created_at,
         icon: <Clock className="size-4" />,
-        title: pick.status === "pending" ? "Waiting in Review" : "Below the review level: kept as a hint in Map",
+        // Whether a below-threshold pick waits in Review depends on the current levels: not said here
+        title: "Not decided yet",
       });
     }
   }

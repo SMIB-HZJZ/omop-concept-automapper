@@ -112,6 +112,8 @@ export function DataTable<T>({
       else setLocalSorting(next);
     },
     manualSorting,
+    // The server sorts by one column: shift-click would add a sort it ignores
+    enableMultiSort: !manualSorting,
     enableSorting: sortable,
     enableRowSelection: selection !== "none",
     enableMultiRowSelection: selection === "multi",

@@ -567,9 +567,9 @@ def get_mapping_details(session: Session, source_id: int) -> dict | None:
             SELECT a.audit_id, a.concept_id, c.concept_name, a.confidence_score AS confidence,
                    a.mapping_method AS method, a.pipeline, a.rationale, a.match_type,
                    a.target_domains, u.username AS created_by,
-                   -- A timestamp without zone, written by now() in the database's zone (UTC):
-                   -- with the zone, so it orders and shows like the picks' times
-                   a.created_at AT TIME ZONE 'UTC' AS created_at
+                   -- A timestamp without zone, written by now() in the session's zone: read
+                   -- back in that zone, so it orders and shows like the picks' times
+                   CAST(a.created_at AS timestamptz) AS created_at
             FROM auto_mapping_audit a JOIN concept c ON c.concept_id = a.concept_id
             LEFT JOIN app_user u ON u.id = a.created_by
             WHERE a.source_id = :s
